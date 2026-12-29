@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-1003
+version: 1
+title: A host firewall is active
+plain_title: Firewall is on
+business_risk: >
+  Without a firewall, unwanted connections may reach the computer. This can expose business data.
+group: network
+weight: 9
+platforms: [linux]
+probe:
+  type: builtin
+  name: linux_firewall_active
+expect:
+  operator: "true"
+on_probe_error: unknown
+reason: >
+  A firewall limits unexpected network connections to this computer.
+fix:
+  manual:
+    - "Ubuntu: run sudo ufw enable, or confirm that nftables is enabled and loaded."
+    - "RHEL: run sudo systemctl enable --now firewalld."
+  automatic: none
+  strengthens: false
+references:
+  - Ubuntu ufw documentation
+  - Red Hat Enterprise Linux firewalld documentation
+tests:
+  - { given: true, want: pass }
+  - { given: false, want: fail }

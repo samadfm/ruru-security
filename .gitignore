@@ -1,0 +1,85 @@
+﻿# Build outputs
+/bin/
+/build/
+/dist/
+/out/
+/extension/dist-verify-*/
+*.exe
+*.dll
+*.so
+*.dylib
+*.msi
+*.wixobj
+*.wixpdb
+/ruru-agent
+ruru-agent.exe
+/ruru-agent-updater
+/ruru-tray
+ruru-tray.exe
+
+# Test artifacts
+check_out*.txt
+console_test*.txt
+gosec_out*.txt
+checker_out*.txt
+**/*_test.go.tmp
+
+# Go test and coverage artifacts
+*.test
+*.out
+coverage.html
+
+# Console and Node.js
+node_modules/
+console/build/
+console/dist/
+console/.svelte-kit/
+.vite/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local databases and SQLite sidecar files
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+/logs/
+
+# Local secrets, certificates and environment files
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.p12
+*.crt
+*.cer
+*release-key*.json
+*.ruru-key.json
+
+# OS and editor temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Never commit personal recovery codes or secrets dropped in the repo root
+recoverycode*
+*recovery*codes*.txt
+
+# Internal CI logs
+.oc-ci-log.txt
+/gitleaks-report.json
+
+# Test output
+/test_output.txt

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-HR-0004
+version: 1
+status: active
+severity: high
+category: network
+plain_title: A firewall is on for every computer
+business_risk: Without a firewall, unwanted connections may reach computers. This can expose business data or interrupt work.
+evaluate:
+  kind: fleet_all_pass_any_of
+  checks: [RURU-POS-0004, RURU-POS-1003]
+requires_telemetry: [check:RURU-POS-0004, check:RURU-POS-1003]
+scope_platforms: [windows10, windows11, linux]
+remediation:
+  manual_from_check: RURU-POS-0004
+insurer_question: Is a firewall in place on all computers?

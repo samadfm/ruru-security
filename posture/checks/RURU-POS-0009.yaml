@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-0009
+version: 2
+title: The old SMB version 1 file sharing protocol is off
+plain_title: Old file sharing is off
+business_risk: >
+  An old way of sharing files has been used by ransomware to spread from one computer to the rest. Switching it off closes that path.
+group: network
+weight: 7
+platforms: [windows10, windows11]
+probe:
+  type: builtin
+  name: smbv1_state
+expect:
+  operator: equals
+  value: disabled
+on_probe_error: unknown
+reason: >
+  SMB version 1 is an outdated file sharing protocol used by several large
+  ransomware outbreaks. Modern Windows does not need it.
+fix:
+  manual:
+    - Search Windows for Turn Windows features on or off.
+    - Untick SMB 1.0/CIFS File Sharing Support.
+    - Restart the PC.
+  automatic: none
+  strengthens: true
+references:
+  - Microsoft Learn, Detect, enable and disable SMBv1, SMBv2 and SMBv3 in Windows
+notes: >
+  Builtin uses fast registry reads only: the mrxsmb10 service start type for the
+  client side and LanmanServer Parameters SMB1 for the server side. Missing keys
+  mean the component is not installed. Returns disabled, client_enabled,
+  server_enabled or both_enabled.
+tests:
+  - { given: disabled, want: pass }
+  - { given: client_enabled, want: fail }
+  - { given: server_enabled, want: fail }

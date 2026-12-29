@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+[Unit]
+Description=Ruru Security Agent Automatic Updater
+After=network-online.target ruru-agent.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/bin/ruru-agent-updater --install-dir /usr/local/bin --data-dir /var/lib/ruru/agent
+Restart=always
+RestartSec=15s
+
+MemoryMax=64M
+MemoryHigh=48M
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+Environment=GOMEMLIMIT=32MiB
+Environment=GOMAXPROCS=1
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

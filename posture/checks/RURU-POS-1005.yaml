@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-1005
+version: 1
+title: SSH password login is disabled
+plain_title: Password access is restricted
+business_risk: >
+  Password based remote access can be guessed or stolen. Someone may enter a business computer.
+group: accounts
+weight: 7
+platforms: [linux]
+probe:
+  type: builtin
+  name: linux_ssh_password_authentication
+expect:
+  operator: equals
+  value: no
+on_probe_error: unknown
+reason: >
+  SSH keys are harder to guess or reuse than passwords sent to a remote login
+  service.
+fix:
+  manual:
+    - Edit /etc/ssh/sshd_config and set PasswordAuthentication no.
+    - "Ubuntu: run sudo systemctl reload ssh. RHEL: run sudo systemctl reload sshd."
+  automatic: none
+  strengthens: false
+references:
+  - OpenSSH server configuration documentation
+tests:
+  - { given: no, want: pass }
+  - { given: yes, want: fail }

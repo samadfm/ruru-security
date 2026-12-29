@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-0007
+version: 1
+title: Your everyday account is not an administrator
+plain_title: Everyday accounts are not admins
+business_risk: >
+  If the account used every day is an administrator, one bad download can take over the whole computer. A separate admin account limits the damage.
+group: accounts
+weight: 6
+platforms: [windows10, windows11]
+probe:
+  type: builtin
+  name: interactive_user_is_admin
+expect:
+  operator: "false"
+on_probe_error: unknown
+reason: >
+  Using a standard account for daily work means malware you open by mistake
+  cannot change the whole system. Keep a separate administrator account for installs.
+fix:
+  manual:
+    - Create a new local account and make it an administrator.
+    - Sign in with the new account and change your everyday account to Standard user.
+    - Use the administrator account only when Windows asks for it.
+  automatic: none
+  strengthens: true
+references:
+  - Microsoft Support, Create a local user or administrator account in Windows
+tests:
+  - { given: false, want: pass }
+  - { given: true, want: fail }

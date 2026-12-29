@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-HR-0010
+version: 1
+status: active
+severity: medium
+category: visibility
+plain_title: Every computer is checking in
+business_risk: A computer that stops checking in may miss attention or updates. Problems can go unnoticed.
+evaluate:
+  kind: fleet_max_age_days
+  signal: last_seen
+  max_days: 7
+requires_telemetry: [last_seen]
+scope_platforms: [windows10, windows11, linux]
+remediation: {}
+insurer_question: Do you keep an inventory of computers?

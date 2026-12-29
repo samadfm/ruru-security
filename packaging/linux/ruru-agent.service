@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+[Unit]
+Description=Ruru Security Endpoint Agent
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+ExecStart=/usr/local/bin/ruru-agent run --data-dir /var/lib/ruru/agent
+Restart=always
+RestartSec=10s
+
+# ADR-026 resource budget: hard 150 MiB cap, soft 120 MiB target, low CPU and I/O priority.
+MemoryMax=150M
+MemoryHigh=120M
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+Environment=GOMEMLIMIT=32MiB
+Environment=GOMAXPROCS=2
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=read-only
+
+[Install]
+WantedBy=multi-user.target

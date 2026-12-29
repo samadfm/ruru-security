@@ -1,0 +1,14 @@
+# Security sensitive paths need review by the product owner
+/.github/ @samadfm
+/SECURITY.md @samadfm
+/LICENSE @samadfm
+/TRADEMARKS.md @samadfm
+/internal/signedcmd/ @samadfm
+/internal/server/auth/ @samadfm
+/internal/server/isolation/ @samadfm
+/internal/release/ @samadfm
+/internal/agent/ @samadfm
+/server/migrations/ @samadfm
+/scripts/dep-age-allow.txt @samadfm
+/.semgrep/ @samadfm
+/.gitleaks.toml @samadfm

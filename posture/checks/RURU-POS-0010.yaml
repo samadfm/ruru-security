@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-0010
+version: 1
+title: Remote Desktop is off or requires secure sign in
+plain_title: Remote access is protected
+business_risk: >
+  Unprotected remote access lets anyone on the internet try to sign in. One guessed password can hand them a business computer.
+group: network
+weight: 6
+platforms: [windows10, windows11]
+probe:
+  type: builtin
+  name: remote_desktop_state
+expect:
+  operator: in
+  value: [disabled, enabled_with_nla]
+on_probe_error: unknown
+reason: >
+  Remote Desktop is a common way in for attackers. If you do not use it, keep it
+  off. If you do, it must require Network Level Authentication.
+fix:
+  manual:
+    - Open Settings, then System, then Remote Desktop.
+    - Turn Remote Desktop off if you do not use it.
+    - If you need it, open Advanced settings and tick Require devices to use Network Level Authentication.
+  automatic: none
+  strengthens: true
+references:
+  - Microsoft Learn, Remote Desktop and Network Level Authentication
+tests:
+  - { given: disabled, want: pass }
+  - { given: enabled_with_nla, want: pass }
+  - { given: enabled_without_nla, want: fail }

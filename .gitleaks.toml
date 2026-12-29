@@ -1,0 +1,94 @@
+title = "Ruru gitleaks allowlist"
+version = "1"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Microsoft Defender ASR rule GUIDs are public constants, not secrets."
+paths = ["internal/agent/settings/types.go"]
+regexes = ['9e6c4e1f-7d60-472f-ba1a-a39ef669e4b2']
+
+[[allowlists]]
+description = "RES secret redactor test fixtures - clearly fake test values."
+paths = ["internal/res/res_test.go"]
+regexes = [
+    'test-bearer-not-real-\\d+',
+    'dGVzdC1iYXNpYy1ub3QtcmVhbA==',
+    'eyJhbGciOiJIUzI1NiJ9\\.eyJzdWIiOiIxMjM0NTY3ODkwIn0\\.TEST-FAKE-SIGNATURE-NOT-REAL-VALUE-HERE',
+    'test-password-not-real-\\d+',
+    'test-token-not-real-\\d+',
+    'test-secret-not-real-\\d+',
+    'ghp_testnotreal\\d+',
+]
+
+[[allowlists]]
+description = "Minified crypto library function names in extension build output, not secrets."
+paths = ["extension/dist/background/index.js"]
+regexes = [
+    'crypto_aead_aegis128l_keygen',
+    'crypto_aead_aegis256_decrypt',
+    'crypto_aead_aegis256_keygen',
+    'crypto_aead_chacha20poly1305_decrypt',
+    'crypto_aead_chacha20poly1305_ietf_keygen',
+    'crypto_aead_chacha20poly1305_keygen',
+    'crypto_kdf_KEYBYTES',
+    'crypto_kdf_blake2b_BYTES_MAX',
+    'crypto_kdf_hkdf_sha256_KEYBYTES',
+    'crypto_kdf_hkdf_sha512_BYTES_MAX',
+]
+
+[[allowlists]]
+description = "Placeholder literal in firststart.go"
+paths = ["cmd/ruru-agent/firststart.go"]
+regexes = ['0123456789abcdef']
+
+[[allowlists]]
+description = "Exposure encryption test fixtures with REDACTED placeholder."
+paths = ["internal/server/api/exposure_encryption_test.go"]
+regexes = ['REDACTED']
+
+[[allowlists]]
+description = "Password vault test vectors with fake base64-encoded keys."
+paths = ["internal/passwordvault/testdata/vault_vectors.json", "extension/tests/testdata/vault_vectors.json"]
+regexes = [
+    'device_key_b64',
+    'master_key_b64',
+    'recovery_key_b64',
+    'vek_wrap_key_b64',
+    'x25519_wrap_key_b64',
+    'x25519_private_key_b64',
+    'wrapped_key_b64',
+    'recipient_private_key_b64',
+    'item_key_b64',
+    'wrapped_item_key_b64',
+    'wrong_key_b64',
+    'key_b64',
+    'fedcba9876543210fedcba9876543210',
+]
+
+[[allowlists]]
+description = "Extension crypto test fixtures with fake variable names."
+paths = ["extension/src/shared/crypto/index.ts", "extension/src/background/index.ts"]
+regexes = [
+    'wrapped_x25519_privkey',
+    'newWrappedX25519PrivKey',
+    'x25519WrapNonce',
+    'newX25519WrapNonce',
+]
+
+[[allowlists]]
+description = "Vault crypto test fixtures in pgstore.go with fake variable names."
+paths = ["internal/server/api/pgstore.go", "internal/server/api/store.go"]
+regexes = [
+    'x25519WrapNonce',
+    'newX25519WrapNonce',
+    'newWrappedX25519PrivKey',
+    'recoveryWrappedVEK',
+    'wrappedX25519PrivKey',
+]
+
+[[allowlists]]
+description = "Signed command fuzz test fixtures with fake authenticator data."
+paths = ["internal/signedcmd/envelope_fuzz_test.go", "internal/signedcmd/policy_fuzz_test.go"]
+regexes = ['SZYN5YgOjGh7NBcPZHZgW1_krrmihjLHmVzzuoMdl2MFAAAAAQ']

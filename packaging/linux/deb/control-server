@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+Package: ruru-server
+Version: @VERSION@
+Section: admin
+Priority: optional
+Architecture: @ARCH@
+Maintainer: Ruru Security Contributors <security@ruru.local>
+Depends: adduser
+Recommends: postgresql
+Description: Self-hosted Ruru SMB security management server
+ Serves the Ruru web console on a LAN-only port (9443) and the mutual-TLS
+ agent sync gateway on port 8443.

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-0012
+version: 1
+title: SmartScreen checks apps and files
+plain_title: Apps and files are checked
+business_risk: A harmful app or file may open without a warning. This can expose company data or interrupt work.
+group: protection
+weight: 3
+platforms: [windows10, windows11]
+probe:
+  type: builtin
+  name: smartscreen_enabled
+expect:
+  operator: "true"
+on_probe_error: unknown
+reason: SmartScreen checks apps and files for known threats and warns before a risky item is opened.
+fix:
+  manual:
+    - Open Windows Security.
+    - Select App and browser control.
+    - Turn on reputation based protection for apps and files.
+  automatic: none
+  strengthens: true
+references:
+  - Microsoft Learn, Available Microsoft Defender SmartScreen settings
+tests:
+  - { given: true, want: pass }
+  - { given: false, want: fail }

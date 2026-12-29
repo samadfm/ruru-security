@@ -1,0 +1,8 @@
+INSERT INTO tenants(id,name) VALUES ('11111111-1111-1111-1111-111111111111','Seed Client');
+INSERT INTO admins(id,email,display_name,role) VALUES ('22222222-2222-2222-2222-222222222222','seed@example.test','Seed Admin','owner');
+INSERT INTO devices(id,tenant_id,status) VALUES ('33333333-3333-3333-3333-333333333333','11111111-1111-1111-1111-111111111111','active');
+INSERT INTO web_policies(tenant_id,scope,updated_by) VALUES ('11111111-1111-1111-1111-111111111111','tenant','seed');
+INSERT INTO web_access_requests(tenant_id,device_id,requester,domain,source) VALUES ('11111111-1111-1111-1111-111111111111','33333333-3333-3333-3333-333333333333','kid','example.test','list');
+INSERT INTO firewall_rules(rule_id,tenant_id,device_id,profile,direction,action,name,protocol,created_by) VALUES ('44444444-4444-4444-4444-444444444444','11111111-1111-1111-1111-111111111111','33333333-3333-3333-3333-333333333333','private','inbound','block','seed rule','tcp','22222222-2222-2222-2222-222222222222');
+INSERT INTO firewall_profiles(profile_id,tenant_id,device_id,profile,created_by) VALUES ('55555555-5555-5555-5555-555555555555','11111111-1111-1111-1111-111111111111','33333333-3333-3333-3333-333333333333','private','22222222-2222-2222-2222-222222222222');
+INSERT INTO vault_headers(tenant_id,user_id,tenant_id_shared,device_key_id,argon2_params,master_key_salt,vek_nonce,wrapped_vek) VALUES ('11111111-1111-1111-1111-111111111111','22222222-2222-2222-2222-222222222222','11111111-1111-1111-1111-111111111111','k','{}'::jsonb,decode(repeat('00',32),'hex'),decode(repeat('00',24),'hex'),decode(repeat('00',48),'hex'));

@@ -1,0 +1,45 @@
+# Reviewed synthetic unit test fixtures for the RES secret redactor (T-014, commit 3aac6ea).
+# Fingerprints are pinned to exact commit + file + rule + line so real secrets are never ignored.
+3aac6ea1d241d53f6043b9ab0a633cd501fc646d:internal/res/res_test.go:jwt:431
+3aac6ea1d241d53f6043b9ab0a633cd501fc646d:internal/res/res_test.go:curl-auth-header:396
+3aac6ea1d241d53f6043b9ab0a633cd501fc646d:internal/res/res_test.go:curl-auth-header:403
+3aac6ea1d241d53f6043b9ab0a633cd501fc646d:internal/res/res_test.go:generic-api-key:388
+# Reviewed placeholder literal "0123456789abcdef..." in parseServerAddr (replaced with net/url).
+5e44b0d8492641a86fa16223bb7f07527aea7b33:cmd/ruru-agent/firststart.go:generic-api-key:332
+# Microsoft Defender ASR rule GUIDs are public constants, not secrets.
+a2a0484063588e7030f8876bbe5a9086f2a69057:internal/agent/settings/types.go:generic-api-key:36
+# Minified crypto library function names in extension build output, not secrets.
+8ab3410975da0d979592532a952dbd322d5b7e32:extension/dist/background/index.js:generic-api-key:1
+# Test fixtures for RES secret redactor and ASR GUIDs (commit c1256cf41b2eb53e116f8dcf8f3b5ad404081522).
+c1256cf41b2eb53e116f8dcf8f3b5ad404081522:internal/agent/settings/types.go:generic-api-key:36
+c1256cf41b2eb53e116f8dcf8f3b5ad404081522:internal/res/res_test.go:jwt:431
+c1256cf41b2eb53e116f8dcf8f3b5ad404081522:internal/res/res_test.go:curl-auth-header:396
+c1256cf41b2eb53e116f8dcf8f3b5ad404081522:internal/res/res_test.go:curl-auth-header:403
+c1256cf41b2eb53e116f8dcf8f3b5ad404081522:extension/dist/background/index.js:generic-api-key:1
+# Exposure encryption test fixtures with REDACTED placeholder (commit be39d9d0e2ebfecb4d4f9f72bf1849e681d4ace1).
+be39d9d0e2ebfecb4d4f9f72bf1849e681d4ace1:internal/server/api/exposure_encryption_test.go:generic-api-key:79
+be39d9d0e2ebfecb4d4f9f72bf1849e681d4ace1:internal/server/api/exposure_encryption_test.go:generic-api-key:123
+be39d9d0e2ebfecb4d4f9f72bf1849e681d4ace1:internal/server/api/exposure_encryption_test.go:generic-api-key:338
+# Exposure encryption test fixtures with REDACTED placeholder (commit 3d223a7bf6d239913feb998fcefc870c6d56019c).
+3d223a7bf6d239913feb998fcefc870c6d56019c:internal/server/api/exposure_encryption_test.go:generic-api-key:37
+3d223a7bf6d239913feb998fcefc870c6d56019c:internal/server/api/exposure_encryption_test.go:generic-api-key:60
+3d223a7bf6d239913feb998fcefc870c6d56019c:internal/server/api/exposure_encryption_test.go:generic-api-key:79
+3d223a7bf6d239913feb998fcefc870c6d56019c:internal/server/api/exposure_encryption_test.go:generic-api-key:97
+# Minified crypto library function names in extension build output (commit 5788a29d7f4913ed68cd3ccc5c646890149ea2d3).
+5788a29d7f4913ed68cd3ccc5c646890149ea2d3:extension/dist/background/index.js:generic-api-key:1
+5788a29d7f4913ed68cd3ccc5c646890149ea2d3:extension/dist-verify-1/background/index.js:generic-api-key:1
+5788a29d7f4913ed68cd3ccc5c646890149ea2d3:extension/dist-verify-2/background/index.js:generic-api-key:1
+# Microsoft Defender ASR rule GUIDs are public constants, not secrets (commit a2a0484063588e7030f8876bbe5a9086f2a69057).
+a2a0484063588e7030f8876bbe5a9086f2a69057:internal/agent/settings/types.go:generic-api-key:32
+# RES secret redactor test fixtures (commit 3aac6ea1d241d53f6043b9ab0a633cd501fc646d).
+3aac6ea1d241d53f6043b9ab0a633cd501fc646d:internal/res/res_test.go:curl-auth-header:395
+3aac6ea1d241d53f6043b9ab0a633cd501fc646d:internal/res/res_test.go:curl-auth-header:402
+3aac6ea1d241d53f6043b9ab0a633cd501fc646d:internal/res/res_test.go:jwt:430
+# Current line numbers for test fixtures (gitleaks scan 2026-12-14).
+HEAD:internal/res/res_test.go:curl-auth-header:396
+HEAD:internal/res/res_test.go:curl-auth-header:403
+HEAD:internal/res/res_test.go:jwt:431
+# Microsoft Defender ASR rule GUIDs are public constants, not secrets (current line).
+HEAD:internal/agent/settings/types.go:generic-api-key:36
+# Minified crypto library function names in extension build output, not secrets (current line).
+HEAD:extension/dist/background/index.js:generic-api-key:1

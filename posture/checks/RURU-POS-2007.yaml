@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-2007
+version: 1
+title: No macOS updates are waiting to be installed
+plain_title: macOS is up to date
+business_risk: >
+  Missing security updates leave known weaknesses open. Attackers often use them to get into business computers.
+group: updates
+weight: 9
+platforms: [macos13, macos14, macos15]
+probe:
+  type: builtin
+  name: darwin_macos_updates_current
+expect:
+  operator: "true"
+on_probe_error: unknown
+reason: >
+  Apple fixes security holes regularly. A Mac that misses updates can be
+  attacked through flaws that are already public.
+fix:
+  manual:
+    - Open System Settings.
+    - Select General, then Software Update.
+    - If updates are shown, click Update Now or Upgrade Now.
+    - Restart when asked.
+  automatic: none
+  strengthens: true
+references:
+  - Apple Support, Update macOS on your Mac
+tests:
+  - { given: true, want: pass }
+  - { given: false, want: fail }

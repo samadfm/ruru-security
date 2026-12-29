@@ -1,0 +1,35 @@
+rules:
+  - id: ruru-svelte-unsafe-html
+    paths:
+      include:
+        - '*.svelte'
+    pattern-regex: '{@html\s+\w'
+    message: "Unsafe {@html} in Svelte template is forbidden. Use safe interpolation instead."
+    languages: [generic]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+    options:
+      paths:
+        exclude:
+          - "**/*_test.svelte"
+
+  - id: ruru-ts-unsafe-dom
+    pattern-either:
+      - pattern: $X.innerHTML = ...
+      - pattern: $X.postMessage(..., "*")
+      - pattern: $X.postMessage(..., '*')
+    message: "Unsafe DOM operations are forbidden: innerHTML assignment, and postMessage with target origin '*' in console, desktop-ui or extension source."
+    languages: [typescript, javascript]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-79: Improper Neutralization of Input During Web Page Generation ('Cross-site Scripting')"
+    options:
+      paths:
+        exclude:
+          - "**/*_test.ts"
+          - "**/*_test.js"
+          - "**/*.test.ts"
+          - "**/*.test.js"

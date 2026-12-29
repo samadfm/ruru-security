@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-0011
+version: 1
+title: Defender Network Protection blocks unsafe connections
+plain_title: Unsafe connections are blocked
+business_risk: Without this, any app on the computer can connect to known scam and virus sites. Blocking them stops many attacks before anything is downloaded.
+group: network
+weight: 3
+platforms: [windows10, windows11]
+probe:
+  type: builtin
+  name: defender_network_protection
+expect:
+  operator: equals
+  value: 1
+on_probe_error: unknown
+reason: Network Protection blocks connections to sites known to host harmful content. Audit mode records these connections but does not block them.
+fix:
+  manual:
+    - This setting is not in the Windows Security app.
+    - Open PowerShell as administrator on the computer.
+    - Run Set-MpPreference -EnableNetworkProtection Enabled
+    - For many computers, ask your IT provider to set it by Group Policy or Intune.
+  automatic: none
+  strengthens: true
+references:
+  - Microsoft Learn, Turn on network protection
+tests:
+  - { given: 1, want: pass }
+  - { given: 2, want: fail }
+  - { given: 0, want: fail }

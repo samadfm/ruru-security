@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { PageHelp } from '../ui/PageHelpButton.svelte';
+const help: PageHelp = { title: 'Home customer', what: 'Detailed view of a Home edition family including their devices, security alerts, licence status, and internal support notes.', how: 'Use the tabs to switch between overview, devices, alerts, and settings. Support notes are internal and not visible to the family.', tasks: ['Check the family security score and licence status on the Overview tab.', 'Review enrolled devices and their online status on the Devices tab.', 'View and acknowledge open alerts on the Alerts tab.', 'Add internal support notes or update licence details on the Settings tab.'], learnMore: { label: 'Home edition guide', href: '#/home' } };
+export default help;

@@ -1,0 +1,85 @@
+name: Feature Request
+description: Suggest a new feature or improvement
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for suggesting a feature. Please describe the problem you're trying to solve, not just the solution.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I have checked the roadmap (docs/ROADMAP.md) and this is not already planned
+          required: true
+        - label: I have searched existing issues and this is not a duplicate
+          required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Which area does this feature relate to?
+      options:
+        - Protection modules (antivirus, EDR, USB, web, firewall, etc.)
+        - Management (policies, inventory, patching, alerts, reports)
+        - Agent (enrollment, performance, platform support)
+        - Server (multi tenancy, API, integrations, backup)
+        - Console (UI, UX, accessibility)
+        - Installers and packaging
+        - Documentation
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What problem are you trying to solve? Who has this problem?
+      placeholder: |
+        As a [role], I want to [do something] so that [benefit]...
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed
+    attributes:
+      label: Proposed Solution
+      description: How would you like this to work? (Optional — we may find a different approach)
+      placeholder: |
+        Description of the feature...
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: What other solutions have you considered?
+      placeholder: |
+        - Alternative 1...
+        - Alternative 2...
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional Context
+      description: Links to related issues, docs, research, or examples from other products (for problem understanding only — we write our own code)
+      placeholder: |
+        - Related issue: #123
+        - Research: ...
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      description: How important is this to you?
+      options:
+        - Critical (blocking production use)
+        - High (significant pain point)
+        - Medium (nice to have)
+        - Low (future consideration)
+    validations:
+      required: true

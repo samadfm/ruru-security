@@ -1,0 +1,307 @@
+@import '../../console/src/lib/ui/tokens.css';
+@import '../../console/src/lib/ui/ui.css';
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: var(--ui-font);
+  background: var(--ui-neutral-0);
+  color: var(--ui-neutral-900);
+  min-width: 900px;
+  min-height: 600px;
+}
+
+#app {
+  width: 100%;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+.app-sidebar {
+  width: 220px;
+  background: var(--ui-neutral-50);
+  border-right: 1px solid var(--ui-neutral-200);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.app-sidebar-header {
+  padding: var(--ui-space-4);
+  border-bottom: 1px solid var(--ui-neutral-200);
+}
+
+.app-sidebar-header h1 {
+  margin: 0;
+  font-size: var(--ui-type-20);
+  font-weight: 700;
+  color: var(--ui-neutral-900);
+}
+
+.app-nav {
+  flex: 1;
+  padding: var(--ui-space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-1);
+  overflow-y: auto;
+}
+
+.app-nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-radius: var(--ui-radius-sm);
+  color: var(--ui-neutral-700);
+  font-size: var(--ui-type-14);
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.app-nav-item:hover {
+  background: var(--ui-neutral-100);
+  color: var(--ui-neutral-900);
+}
+
+.app-nav-item.active {
+  background: var(--ui-accent);
+  color: var(--ui-accent-contrast);
+}
+
+.app-nav-item svg {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+}
+
+.app-main {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--ui-space-6);
+}
+
+.app-page {
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.app-page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--ui-space-4);
+  margin-bottom: var(--ui-space-6);
+}
+
+.app-page-header h2 {
+  margin: 0;
+  font-size: var(--ui-type-24);
+  font-weight: 700;
+  color: var(--ui-neutral-900);
+}
+
+.app-page-description {
+  color: var(--ui-neutral-500);
+  font-size: var(--ui-type-14);
+  margin-top: var(--ui-space-1);
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--ui-space-4);
+  margin-bottom: var(--ui-space-6);
+}
+
+.scan-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--ui-space-3);
+  margin-bottom: var(--ui-space-6);
+}
+
+.scan-option-card {
+  border: 1px solid var(--ui-neutral-200);
+  border-radius: var(--ui-radius-md);
+  padding: var(--ui-space-4);
+  background: var(--ui-neutral-0);
+  cursor: pointer;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.scan-option-card:hover {
+  border-color: var(--ui-accent);
+  box-shadow: var(--ui-shadow-sm);
+}
+
+.scan-option-card:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+.scan-option-title {
+  font-weight: 600;
+  font-size: var(--ui-type-16);
+  margin-bottom: var(--ui-space-1);
+}
+
+.scan-option-desc {
+  font-size: var(--ui-type-12);
+  color: var(--ui-neutral-500);
+}
+
+.version-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--ui-space-4);
+}
+
+.version-card {
+  border: 1px solid var(--ui-neutral-200);
+  border-radius: var(--ui-radius-md);
+  padding: var(--ui-space-4);
+  background: var(--ui-neutral-0);
+}
+
+.version-card h3 {
+  margin: 0 0 var(--ui-space-3) 0;
+  font-size: var(--ui-type-16);
+  font-weight: 600;
+  color: var(--ui-neutral-900);
+  padding-bottom: var(--ui-space-2);
+  border-bottom: 1px solid var(--ui-neutral-200);
+}
+
+.version-row {
+  display: flex;
+  justify-content: space-between;
+  padding: var(--ui-space-2) 0;
+  border-bottom: 1px solid var(--ui-neutral-100);
+  font-size: var(--ui-type-14);
+}
+
+.version-row:last-child {
+  border-bottom: none;
+}
+
+.version-label {
+  color: var(--ui-neutral-700);
+}
+
+.version-value {
+  font-weight: 500;
+  color: var(--ui-neutral-900);
+  text-align: right;
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-1);
+  padding: var(--ui-space-1) var(--ui-space-2);
+  border-radius: 999px;
+  font-size: var(--ui-type-12);
+  font-weight: 600;
+}
+
+.status-badge--good {
+  background: rgba(22, 116, 71, 0.1);
+  color: var(--ui-good);
+}
+
+.status-badge--warning {
+  background: rgba(138, 87, 0, 0.1);
+  color: var(--ui-warning);
+}
+
+.status-badge--critical {
+  background: rgba(180, 35, 24, 0.1);
+  color: var(--ui-critical);
+}
+
+.msp-banner {
+  background: var(--ui-info);
+  color: white;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border-radius: var(--ui-radius-md);
+  margin-bottom: var(--ui-space-4);
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+}
+
+.msp-banner svg {
+  flex-shrink: 0;
+}
+
+.msp-banner-text {
+  flex: 1;
+}
+
+.msp-banner-title {
+  font-weight: 600;
+  font-size: var(--ui-type-14);
+}
+
+.msp-banner-desc {
+  font-size: var(--ui-type-12);
+  opacity: 0.9;
+  margin-top: 2px;
+}
+
+.scan-progress {
+  margin-top: var(--ui-space-4);
+  padding: var(--ui-space-4);
+  background: var(--ui-neutral-50);
+  border-radius: var(--ui-radius-md);
+  border: 1px solid var(--ui-neutral-200);
+}
+
+.scan-progress-bar {
+  height: 6px;
+  background: var(--ui-neutral-200);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: var(--ui-space-2);
+}
+
+.scan-progress-fill {
+  height: 100%;
+  background: var(--ui-accent);
+  border-radius: 3px;
+  transition: width 300ms ease;
+}
+
+@media (prefers-color-scheme: dark) {
+  .app-sidebar {
+    background: var(--ui-neutral-100);
+    border-right-color: var(--ui-neutral-200);
+  }
+
+  .scan-option-card,
+  .version-card {
+    background: var(--ui-neutral-100);
+    border-color: var(--ui-neutral-200);
+  }
+
+  .scan-progress {
+    background: var(--ui-neutral-100);
+    border-color: var(--ui-neutral-200);
+  }
+}

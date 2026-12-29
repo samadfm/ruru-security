@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-0002
+version: 2
+title: Virus definitions are less than 3 days old
+plain_title: Virus definitions are current
+business_risk: >
+  Old virus definitions may miss newer harmful files. An infection can interrupt work and expose business data.
+group: updates
+weight: 7
+platforms: [windows10, windows11]
+probe:
+  type: wmi_property
+  namespace: ROOT\Microsoft\Windows\Defender
+  class: MSFT_MpComputerStatus
+  property: AntivirusSignatureAge
+expect:
+  operator: lte
+  value: 3
+on_probe_error: unknown
+requires: [defender_is_active_av]
+reason: >
+  New threats appear every day. Old definitions mean Defender cannot recognise
+  recent malware.
+fix:
+  manual:
+    - Open Windows Security.
+    - Select Virus and threat protection, then Protection updates.
+    - Select Check for updates.
+  automatic: ipc
+  strengthens: true
+references:
+  - Microsoft Learn, Manage Microsoft Defender Antivirus updates
+tests:
+  - { given: 0, want: pass }
+  - { given: 3, want: pass }
+  - { given: 9, want: fail }

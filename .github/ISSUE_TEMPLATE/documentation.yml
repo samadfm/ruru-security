@@ -1,0 +1,64 @@
+name: Documentation Issue
+description: Report a problem with documentation or suggest an improvement
+title: "[Docs] "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping improve Ruru documentation.
+
+  - type: dropdown
+    id: type
+    attributes:
+      label: Type
+      description: What kind of documentation issue?
+      options:
+        - Typo or grammar
+        - Outdated information
+        - Missing documentation
+        - Unclear instructions
+        - Broken link
+        - Wrong command or example
+        - Missing screenshot
+        - Translation
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: location
+    attributes:
+      label: Location
+      description: File path or URL of the documentation
+      placeholder: "docs/deploy/windows-server.md or https://github.com/ruru-security/ruru/blob/main/docs/admin-guide.md"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: What is wrong or missing?
+      placeholder: |
+        Describe the issue...
+    validations:
+      required: true
+
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggested Fix
+      description: What should it say instead? (If you know)
+      placeholder: |
+        Suggested wording...
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Checklist
+      options:
+        - label: I have verified this against the current code (for command examples)
+          required: false
+        - label: This affects the user experience (not just internal docs)
+          required: false

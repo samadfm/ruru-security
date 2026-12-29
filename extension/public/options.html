@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ruru Password Vault - Settings</title>
+  <link rel="stylesheet" href="popup.css">
+  <style>
+    .options-container {
+      max-width: 640px;
+      margin: 0 auto;
+      padding: var(--ui-space-5);
+    }
+    .section {
+      background: var(--ui-white);
+      border: 1px solid var(--ui-neutral-200);
+      border-radius: var(--ui-radius-md);
+      margin-bottom: var(--ui-space-4);
+      overflow: hidden;
+    }
+    .section-header {
+      padding: var(--ui-space-4);
+      border-bottom: 1px solid var(--ui-neutral-200);
+    }
+    .section-title {
+      font-size: var(--ui-type-16);
+      font-weight: 600;
+    }
+    .section-description {
+      font-size: var(--ui-type-13);
+      color: var(--ui-neutral-600);
+      margin-top: var(--ui-space-1);
+    }
+    .section-body {
+      padding: var(--ui-space-4);
+    }
+    .form-group {
+      margin-bottom: var(--ui-space-4);
+    }
+    .form-row {
+      display: flex;
+      gap: var(--ui-space-3);
+    }
+    .form-row > * {
+      flex: 1;
+    }
+    .checkbox-label {
+      display: flex;
+      align-items: center;
+      gap: var(--ui-space-2);
+      cursor: pointer;
+    }
+    .checkbox-label input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      accent-color: var(--ui-primary);
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--ui-space-1);
+      padding: var(--ui-space-1) var(--ui-space-2);
+      font-size: var(--ui-type-12);
+      font-weight: 500;
+      border-radius: var(--ui-radius-sm);
+    }
+    .status-connected {
+      background: #d4edda;
+      color: #155724;
+    }
+    .status-disconnected {
+      background: #f8d7da;
+      color: #721c24;
+    }
+    @media (prefers-color-scheme: dark) {
+      .status-connected {
+        background: #1e4d2b;
+        color: #8fd19e;
+      }
+      .status-disconnected {
+        background: #4d1a1a;
+        color: #f5a9a9;
+      }
+    }
+    .help-text {
+      font-size: var(--ui-type-12);
+      color: var(--ui-neutral-600);
+      margin-top: var(--ui-space-1);
+    }
+    .danger-zone {
+      border-top: 1px solid var(--ui-neutral-200);
+      padding-top: var(--ui-space-4);
+      margin-top: var(--ui-space-4);
+    }
+    .danger-btn {
+      background: var(--ui-danger);
+      color: white;
+    }
+    .danger-btn:hover:not(:disabled) {
+      background: var(--ui-danger-hover);
+    }
+  </style>
+</head>
+<body>
+  <div class="options-container">
+    <h1 style="font-size: var(--ui-type-18); font-weight: 600; margin-bottom: var(--ui-space-1);">Ruru Password Vault</h1>
+    <p style="color: var(--ui-neutral-600); margin-bottom: var(--ui-space-5);">Configure your vault settings</p>
+
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">Server Connection</div>
+        <div class="section-description">Ruru server address for vault sync and authentication</div>
+      </div>
+      <div class="section-body">
+        <div id="server-status" class="mb-3"></div>
+        <div class="form-group">
+          <label class="label" for="server-address">Server Address</label>
+          <input type="url" id="server-address" class="input" placeholder="https://ruru.example.com">
+          <p class="help-text">The full URL of your Ruru server (e.g., https://ruru.company.com)</p>
+        </div>
+        <div class="form-row">
+          <button id="btn-test-connection" class="btn btn-secondary">Test Connection</button>
+          <button id="btn-save-server" class="btn btn-primary">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">Vault Settings</div>
+        <div class="section-description">Configure vault behavior</div>
+      </div>
+      <div class="section-body">
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="autofill-enabled">
+            <span>Enable autofill on websites</span>
+          </label>
+          <p class="help-text">Automatically fill login forms with saved credentials. Requires host permission for each site.</p>
+        </div>
+        <div class="form-group">
+          <label class="label" for="auto-lock-minutes">Auto-lock timeout (minutes)</label>
+          <select id="auto-lock-minutes" class="input">
+            <option value="1">1 minute</option>
+            <option value="5">5 minutes</option>
+            <option value="15" selected>15 minutes</option>
+            <option value="30">30 minutes</option>
+            <option value="60">1 hour</option>
+            <option value="0">Never</option>
+          </select>
+          <p class="help-text">Vault will automatically lock after this period of inactivity</p>
+        </div>
+        <div class="form-group">
+          <label class="label" for="clipboard-clear-seconds">Clear clipboard after (seconds)</label>
+          <select id="clipboard-clear-seconds" class="input">
+            <option value="10">10 seconds</option>
+            <option value="30" selected>30 seconds</option>
+            <option value="60">1 minute</option>
+            <option value="120">2 minutes</option>
+            <option value="0">Never</option>
+          </select>
+          <p class="help-text">Copied passwords and TOTP codes will be cleared from clipboard</p>
+        </div>
+        <div class="form-row">
+          <button id="btn-save-vault-settings" class="btn btn-primary">Save Settings</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">Watchtower</div>
+        <div class="section-description">Monitor saved passwords for breaches, reuse, and weakness</div>
+      </div>
+      <div class="section-body">
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="watchtower-online-check">
+            <span>Check for leaked passwords online (Pwned Passwords)</span>
+          </label>
+          <p class="help-text">Uses k-anonymity: only the first 5 characters of the SHA-1 hash leave your device. The full password and hash never leave this device.</p>
+        </div>
+        <div class="form-group">
+          <label class="checkbox-label">
+            <input type="checkbox" id="watchtower-enabled">
+            <span>Enable Watchtower (Preview)</span>
+          </label>
+          <p class="help-text">Watchtower is a preview feature. When disabled, no password checks run. When enabled, local reuse and weakness checks always run. Online breach check requires the setting above.</p>
+        </div>
+        <div class="form-row">
+          <button id="btn-save-watchtower-settings" class="btn btn-primary">Save Settings</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">Account</div>
+        <div class="section-description">Manage your account and vault</div>
+      </div>
+      <div class="section-body">
+        <div id="account-info" class="mb-3"></div>
+        <div class="form-row">
+          <button id="btn-change-master-password" class="btn btn-secondary">Change Master Password</button>
+          <button id="btn-view-recovery-key" class="btn btn-secondary">View Recovery Key</button>
+        </div>
+        <div class="danger-zone">
+          <button id="btn-sign-out" class="btn btn-danger">Sign Out</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-header">
+        <div class="section-title">About</div>
+      </div>
+      <div class="section-body">
+        <div class="text-sm text-muted">
+          <p>Ruru Password Vault v0.1.0</p>
+          <p>Zero-knowledge password manager for Ruru</p>
+          <p style="margin-top: var(--ui-space-2);">
+            <a href="https://github.com/ruru-security/ruru" target="_blank" style="color: var(--ui-primary);">View on GitHub</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="options.js"></script>
+</body>
+</html>

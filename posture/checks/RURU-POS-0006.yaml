@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-0006
+version: 2
+title: User Account Control is on and asks before changes
+plain_title: Windows asks before big changes
+business_risk: >
+  Without this prompt, a harmful program can change system settings without anyone noticing. That makes an infection harder to stop.
+group: accounts
+weight: 9
+platforms: [windows10, windows11]
+probe:
+  type: builtin
+  name: uac_state
+expect:
+  operator: in
+  value: [prompting, prompting_secure_desktop]
+on_probe_error: unknown
+reason: >
+  User Account Control asks before a program gets administrator rights. If it is
+  off, or set to never notify, any program can take full control of the PC silently.
+fix:
+  manual:
+    - Search Windows for Change User Account Control settings.
+    - Move the slider to at least the default level, not Never notify.
+    - Restart the PC if Windows asks.
+  automatic: none
+  strengthens: true
+references:
+  - Microsoft Learn, How User Account Control works
+notes: >
+  Builtin reads HKLM Policies System EnableLUA, ConsentPromptBehaviorAdmin and
+  PromptOnSecureDesktop. Returns disabled, never_notify, prompting or prompting_secure_desktop.
+tests:
+  - { given: prompting_secure_desktop, want: pass }
+  - { given: prompting, want: pass }
+  - { given: never_notify, want: fail }
+  - { given: disabled, want: fail }

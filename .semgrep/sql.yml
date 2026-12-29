@@ -1,0 +1,50 @@
+rules:
+  - id: ruru-sql-rls-required
+    patterns:
+      - pattern: |
+          CREATE TABLE $TABLE ...;
+      - pattern-not: |
+          CREATE TABLE installation ...;
+      - pattern-not: |
+          CREATE TABLE admins ...;
+      - pattern-not: |
+          CREATE TABLE admin_mfa ...;
+      - pattern-not: |
+          CREATE TABLE admin_sessions ...;
+      - pattern-not: |
+          CREATE TABLE tenants ...;
+      - pattern-not: |
+          CREATE TABLE $TABLE ...;
+          ...;
+          ALTER TABLE $TABLE ENABLE ROW LEVEL SECURITY;
+          ...;
+          ALTER TABLE $TABLE FORCE ROW LEVEL SECURITY;
+    message: "Every CREATE TABLE in server/migrations (0062 and above) must have ENABLE ROW LEVEL SECURITY and FORCE ROW LEVEL SECURITY in the same migration, unless the table is in the installation-level allowlist (installation, admins, admin_mfa, admin_sessions, tenants). Older migrations are covered by the pg_catalog invariant test in internal/server/isolation/pg_catalog_invariant_test.go."
+    paths:
+      include:
+        - "server/migrations/006[2-9]_*.sql"
+        - "server/migrations/00[7-9][0-9]_*.sql"
+        - "server/migrations/0[1-9][0-9][0-9]_*.sql"
+    languages: [generic]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-284: Improper Access Control"
+
+  - id: ruru-sql-permissive-policy
+    pattern-either:
+      - pattern: |
+          CREATE POLICY $NAME ON $TABLE ... USING (true) ...;
+      - pattern: |
+          CREATE POLICY $NAME ON $TABLE ... WITH CHECK (true) ...;
+    message: "CREATE POLICY with USING (true) or WITH CHECK (true) is forbidden. Tenant policies must use ruru_tenants() function for isolation."
+    paths:
+      include:
+        - "server/migrations/006[2-9]_*.sql"
+        - "server/migrations/00[7-9][0-9]_*.sql"
+        - "server/migrations/0[1-9][0-9][0-9]_*.sql"
+    languages: [generic]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-284: Improper Access Control"

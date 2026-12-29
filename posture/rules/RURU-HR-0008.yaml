@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-HR-0008
+version: 1
+status: active
+severity: medium
+category: network
+plain_title: Old file sharing is switched off
+business_risk: Old file sharing can expose computers to harmful software. An infection may spread across the business.
+evaluate:
+  kind: fleet_percent_pass
+  checks: [RURU-POS-0009]
+  pass_at: 100
+  warn_at: 90
+requires_telemetry: [check:RURU-POS-0009]
+scope_platforms: [windows10, windows11]
+remediation:
+  manual_from_check: RURU-POS-0009
+insurer_question: null

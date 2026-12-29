@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-2008
+version: 1
+title: Screen lock requires password after sleep
+plain_title: Screen locks automatically
+business_risk: >
+  If a Mac does not lock its screen, anyone with physical access can see open work and files.
+group: accounts
+weight: 7
+platforms: [macos13, macos14, macos15]
+probe:
+  type: builtin
+  name: darwin_screen_lock_enabled
+expect:
+  operator: "true"
+on_probe_error: unknown
+reason: >
+  Requiring a password after sleep or screen saver prevents unauthorized access
+  when you step away from your Mac.
+fix:
+  manual:
+    - Open System Settings.
+    - Select Lock Screen.
+    - Set "Require password after screen saver begins or display is turned off" to "Immediately" or "5 seconds".
+    - Also ensure "Start Screen Saver when inactive" is set to a reasonable time.
+  automatic: none
+  strengthens: true
+references:
+  - Apple Support, Require a password after your Mac wakes from sleep
+tests:
+  - { given: true, want: pass }
+  - { given: false, want: fail }

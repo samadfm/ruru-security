@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-HR-0007
+version: 1
+status: active
+severity: high
+category: updates
+plain_title: Security updates are installed
+business_risk: Uninstalled security updates leave known problems open. Harmful software may use them to reach business files.
+evaluate:
+  kind: fleet_all_pass_any_of
+  checks: [RURU-POS-0008, RURU-POS-1001]
+requires_telemetry: [check:RURU-POS-0008, check:RURU-POS-1001]
+scope_platforms: [windows10, windows11, linux]
+remediation:
+  manual_from_check: RURU-POS-0008
+insurer_question: Are security updates installed on all computers?

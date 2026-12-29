@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-2006
+version: 1
+title: Automatic macOS updates are enabled
+plain_title: Automatic updates are on
+business_risk: >
+  Without automatic updates, important security fixes may be missed. This leaves the Mac open to known problems.
+group: updates
+weight: 8
+platforms: [macos13, macos14, macos15]
+probe:
+  type: builtin
+  name: darwin_automatic_updates_enabled
+expect:
+  operator: "true"
+on_probe_error: unknown
+reason: >
+  Automatic updates install security fixes and XProtect definitions without
+  waiting for a manual update run. This is essential for staying protected.
+fix:
+  manual:
+    - Open System Settings.
+    - Select General, then Software Update.
+    - Click the info button next to Automatic updates.
+    - Turn on "Check for updates", "Download new updates when available", and "Install macOS updates".
+  automatic: none
+  strengthens: true
+references:
+  - Apple Support, Keep your Mac up to date
+tests:
+  - { given: true, want: pass }
+  - { given: false, want: fail }

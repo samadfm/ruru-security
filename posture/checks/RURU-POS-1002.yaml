@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-1002
+version: 1
+title: Automatic security updates are enabled
+plain_title: Automatic security updates are on
+business_risk: >
+  Without automatic updates, important fixes may be missed. This leaves computers open to known problems.
+group: updates
+weight: 8
+platforms: [linux]
+probe:
+  type: builtin
+  name: linux_unattended_upgrades
+expect:
+  operator: "true"
+on_probe_error: unknown
+reason: >
+  Automatic security updates install important fixes without waiting for a
+  manual update run.
+fix:
+  manual:
+    - "Ubuntu: install unattended-upgrades and run sudo dpkg-reconfigure unattended-upgrades."
+    - "RHEL: enable dnf-automatic with sudo systemctl enable --now dnf-automatic-install.timer."
+  automatic: none
+  strengthens: false
+references:
+  - Ubuntu unattended upgrades documentation
+  - Red Hat Enterprise Linux dnf-automatic documentation
+tests:
+  - { given: true, want: pass }
+  - { given: false, want: fail }

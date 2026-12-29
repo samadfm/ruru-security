@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-1001
+version: 1
+title: Security updates are installed
+plain_title: Security updates are installed
+business_risk: >
+  Uninstalled security updates leave known problems open. Harmful software may use them to reach business files.
+group: updates
+weight: 9
+platforms: [linux]
+probe:
+  type: builtin
+  name: linux_pending_security_updates
+expect:
+  operator: lte
+  value: 0
+on_probe_error: unknown
+reason: >
+  Security updates close known weaknesses in the operating system and installed
+  packages.
+fix:
+  manual:
+    - "Ubuntu: open Software Updater and install available security updates, or run sudo apt update followed by sudo apt upgrade."
+    - "RHEL: run sudo dnf upgrade --security and review any packages that need a restart."
+  automatic: none
+  strengthens: false
+references:
+  - Ubuntu security updates documentation
+  - Red Hat Enterprise Linux security updates documentation
+tests:
+  - { given: 0, want: pass }
+  - { given: 2, want: fail }

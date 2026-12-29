@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-2003
+version: 1
+title: Gatekeeper allows only trusted apps
+plain_title: Only trusted apps can run
+business_risk: >
+  A harmful app or file may open without a warning. This can expose company data or interrupt work.
+group: protection
+weight: 8
+platforms: [macos13, macos14, macos15]
+probe:
+  type: builtin
+  name: darwin_gatekeeper_enabled
+expect:
+  operator: "true"
+on_probe_error: unknown
+reason: >
+  Gatekeeper checks apps for known threats and verifies developer signatures
+  before allowing them to run. It is a core part of macOS built-in protection.
+fix:
+  manual:
+    - Open System Settings.
+    - Select Privacy & Security.
+    - Under Security, ensure "App Store and identified developers" is selected.
+    - If "Anywhere" appears, do not select it.
+  automatic: none
+  strengthens: true
+references:
+  - Apple Support, Safely open apps on your Mac
+tests:
+  - { given: true, want: pass }
+  - { given: false, want: fail }

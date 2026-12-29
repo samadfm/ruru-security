@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-HR-0006
+version: 1
+status: active
+severity: high
+category: accounts
+plain_title: Everyday accounts do not have admin rights
+business_risk: Accounts with too much access can change important settings by mistake or after a break in. This can disrupt work.
+evaluate:
+  kind: fleet_percent_pass
+  checks: [RURU-POS-0007]
+  pass_at: 100
+  warn_at: 90
+requires_telemetry: [check:RURU-POS-0007]
+scope_platforms: [windows10, windows11]
+remediation:
+  manual_from_check: RURU-POS-0007
+insurer_question: Are everyday accounts kept separate from administrator access?

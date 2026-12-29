@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-2005
+version: 1
+title: XProtect malware protection is active
+plain_title: Built-in malware protection is active
+business_risk: >
+  Without XProtect, known harmful software can run without any warning. This can expose business data.
+group: protection
+weight: 7
+platforms: [macos13, macos14, macos15]
+probe:
+  type: builtin
+  name: darwin_xprotect_enabled
+expect:
+  operator: "true"
+on_probe_error: unknown
+reason: >
+  XProtect is Apple's built-in malware detection and removal technology.
+  It automatically updates in the background to recognize known threats.
+  This check confirms XProtect is present and has a valid version.
+fix:
+  manual:
+    - XProtect is built into macOS and cannot be turned off.
+    - Keep macOS updated to receive the latest XProtect definitions.
+    - Open System Settings, General, Software Update and install any updates.
+  automatic: none
+  strengthens: true
+references:
+  - Apple Platform Security, Malware protection
+tests:
+  - { given: true, want: pass }
+  - { given: false, want: fail }

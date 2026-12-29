@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-0008
+version: 1
+title: Windows updates were installed in the last 35 days
+plain_title: Security updates are installed
+business_risk: >
+  Missing updates leave known weaknesses open. Attackers often use them to get into business computers.
+group: updates
+weight: 8
+platforms: [windows10, windows11]
+probe:
+  type: builtin
+  name: days_since_last_quality_update
+expect:
+  operator: lte
+  value: 35
+on_probe_error: unknown
+reason: >
+  Microsoft fixes security holes every month. A PC that misses updates can be
+  attacked through flaws that are already public.
+fix:
+  manual:
+    - Open Settings, then Windows Update.
+    - Select Check for updates and install everything offered.
+    - Restart when asked.
+  automatic: none
+  strengthens: true
+references:
+  - Microsoft Learn, Windows Update overview
+tests:
+  - { given: 10, want: pass }
+  - { given: 60, want: fail }

@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-0004
+version: 1
+title: Windows Firewall is on for every network type
+plain_title: Firewall is on
+business_risk: >
+  Without a firewall, unwanted connections may reach computers. This can expose business data or interrupt work.
+group: network
+weight: 9
+platforms: [windows10, windows11]
+probe:
+  type: wmi_all
+  namespace: ROOT\StandardCimv2
+  class: MSFT_NetFirewallProfile
+  property: Enabled
+expect:
+  operator: equals
+  value: 1
+on_probe_error: unknown
+reason: >
+  The firewall blocks unwanted incoming connections. It must be on for public,
+  private and work networks, because you cannot control which network a laptop joins.
+fix:
+  manual:
+    - Open Windows Security.
+    - Select Firewall and network protection.
+    - Turn on the firewall for Domain, Private and Public networks.
+  automatic: ipc
+  strengthens: true
+references:
+  - Microsoft Learn, Windows Firewall overview
+tests:
+  - { given: [1, 1, 1], want: pass }
+  - { given: [1, 0, 1], want: fail }

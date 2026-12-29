@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-2001
+version: 1
+title: FileVault disk encryption is on
+plain_title: Disk encryption is on
+business_risk: >
+  If a Mac is lost or stolen, its files may be read. This can expose customer and business information.
+group: data
+weight: 9
+platforms: [macos13, macos14, macos15]
+probe:
+  type: builtin
+  name: darwin_filevault_enabled
+expect:
+  operator: "true"
+on_probe_error: unknown
+reason: >
+  FileVault encrypts the startup disk. If a Mac is lost or stolen, encryption
+  stops anyone from reading your files by removing the drive.
+fix:
+  manual:
+    - Open System Settings.
+    - Select Privacy & Security.
+    - Scroll to FileVault and click Turn On.
+    - Save the recovery key somewhere safe, away from this Mac.
+  automatic: none
+  strengthens: true
+references:
+  - Apple Support, Use FileVault to encrypt the startup disk on your Mac
+tests:
+  - { given: true, want: pass }
+  - { given: false, want: fail }

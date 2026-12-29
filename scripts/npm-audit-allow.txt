@@ -1,0 +1,6 @@
+# Dated npm audit exceptions (ADR-020 / T-041).
+# Format: <advisory-id> <expires-YYYY-MM-DD> <reason>
+# scripts/check-npm-audit.mjs fails closed once the expiry date is reached.
+#
+# (No active exceptions: GHSA-ghv9-86vm-4v8m was resolved in Sprint 2 Session A
+# by overriding cross-spawn to 7.1.0 per MSG-0139.)

@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-1006
+version: 1
+title: No reboot is waiting to finish updates
+plain_title: Restart after updates
+business_risk: >
+  A computer waiting to restart may still be using old protection. A restart may be needed to finish updates.
+group: updates
+weight: 5
+platforms: [linux]
+probe:
+  type: builtin
+  name: linux_reboot_required
+expect:
+  operator: "false"
+on_probe_error: unknown
+reason: >
+  Some security updates take effect only after the computer restarts.
+fix:
+  manual:
+    - Save your work and restart the computer to finish installing updates.
+    - "Ubuntu: use sudo reboot when it is safe to restart."
+    - "RHEL: use sudo systemctl reboot when it is safe to restart."
+  automatic: none
+  strengthens: false
+references:
+  - Ubuntu reboot required documentation
+  - Red Hat Enterprise Linux reboot documentation
+tests:
+  - { given: false, want: pass }
+  - { given: true, want: fail }

@@ -1,0 +1,14 @@
+{
+  "keys": [
+    {
+      "key_id": "ruru-prelaunch-2026-current",
+      "public_key_hex": "40668a143583688ba513ab3262a9af3a45eb1dc1d114f40a36448e8f85f16911",
+      "is_next": false
+    },
+    {
+      "key_id": "ruru-prelaunch-2026-next",
+      "public_key_hex": "0bf2603556815a8deb1563202110fb568a1a1593be8f12cd0894b4ccce0fcd63",
+      "is_next": true
+    }
+  ]
+}

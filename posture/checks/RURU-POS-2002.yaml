@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-2002
+version: 1
+title: Application firewall is on
+plain_title: Firewall is on
+business_risk: >
+  Without a firewall, unwanted connections may reach the Mac. This can expose business data.
+group: network
+weight: 8
+platforms: [macos13, macos14, macos15]
+probe:
+  type: builtin
+  name: darwin_firewall_enabled
+expect:
+  operator: "true"
+on_probe_error: unknown
+reason: >
+  The macOS application firewall blocks unwanted incoming connections. It should
+  be on for all networks because you cannot control which network a MacBook joins.
+fix:
+  manual:
+    - Open System Settings.
+    - Select Network, then Firewall.
+    - Turn on Firewall.
+    - Click Options to allow specific apps if needed.
+  automatic: none
+  strengthens: true
+references:
+  - Apple Support, About the application firewall in macOS
+tests:
+  - { given: true, want: pass }
+  - { given: false, want: fail }

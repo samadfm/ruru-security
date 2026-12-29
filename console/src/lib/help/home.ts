@@ -1,0 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { PageHelp } from '../ui/PageHelpButton.svelte';
+const help: PageHelp = { title: 'Home', what: 'Shows families who signed up for Ruru Security Home edition from the website. Each family gets one licence covering all their devices.', how: 'Home customers are created when a family signs up on the Ruru website. They appear here with their device count, licence status, and any open alerts.', tasks: ['Review the list of Home customers and their licence status.', 'Click a family to see their devices, alerts, and support notes.', 'Update licence status or add support notes from the detail page.'], learnMore: { label: 'Home edition guide', href: '#/home' } };
+export default help;

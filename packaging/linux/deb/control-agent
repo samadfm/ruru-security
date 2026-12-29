@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+Package: ruru-agent
+Version: @VERSION@
+Section: admin
+Priority: optional
+Architecture: @ARCH@
+Maintainer: Ruru Security Contributors <security@ruru.local>
+Description: Lightweight Ruru security endpoint agent
+ Collects host posture, inventory, and security events inside a 150 MiB
+ memory budget and communicates with a self-hosted Ruru Server over mTLS.

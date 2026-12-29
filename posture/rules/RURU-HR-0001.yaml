@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-HR-0001
+version: 1
+status: active
+severity: high
+category: viruses
+plain_title: Virus protection is on for every computer
+business_risk: A harmful file may infect a computer without working protection. This can stop daily work and expose business files.
+evaluate:
+  kind: fleet_percent_pass
+  checks: [RURU-POS-0001]
+  pass_at: 100
+  warn_at: 90
+requires_telemetry: [check:RURU-POS-0001]
+scope_platforms: [windows10, windows11]
+remediation:
+  manual_from_check: RURU-POS-0001
+insurer_question: Is virus protection running on all computers?

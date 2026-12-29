@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-0001
+version: 2
+title: Real time virus protection is on
+plain_title: Virus protection is on
+business_risk: >
+  Without this, a harmful file may run before it is stopped. One infected computer can disrupt daily work.
+group: protection
+weight: 10
+platforms: [windows10, windows11]
+probe:
+  type: wmi_property
+  namespace: ROOT\Microsoft\Windows\Defender
+  class: MSFT_MpComputerStatus
+  property: RealTimeProtectionEnabled
+expect:
+  operator: "true"
+on_probe_error: unknown
+requires: [defender_is_active_av]
+reason: >
+  Real time protection checks files the moment they are opened or downloaded.
+  Without it, malware can run before any scan finds it.
+fix:
+  manual:
+    - Open Windows Security.
+    - Select Virus and threat protection, then Manage settings.
+    - Turn on Real time protection.
+  automatic: ipc
+  strengthens: true
+  tamper_sensitive: true
+references:
+  - Microsoft Learn, Microsoft Defender Antivirus documentation
+tests:
+  - { given: true, want: pass }
+  - { given: false, want: fail }

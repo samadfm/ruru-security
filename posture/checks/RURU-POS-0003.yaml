@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-POS-0003
+version: 2
+title: Tamper Protection is on
+plain_title: Virus protection stays on
+business_risk: >
+  If protection can be switched off, a harmful file may run unnoticed. Recovery can take time and cost money.
+group: protection
+weight: 8
+platforms: [windows10, windows11]
+probe:
+  type: wmi_property
+  namespace: ROOT\Microsoft\Windows\Defender
+  class: MSFT_MpComputerStatus
+  property: IsTamperProtected
+expect:
+  operator: "true"
+on_probe_error: unknown
+requires: [defender_is_active_av]
+reason: >
+  Tamper Protection stops malware from switching off Defender. Attackers often
+  try to disable antivirus before doing anything else.
+fix:
+  manual:
+    - Open Windows Security.
+    - Select Virus and threat protection, then Manage settings.
+    - Turn on Tamper Protection.
+  automatic: none
+  strengthens: true
+  tamper_sensitive: true
+references:
+  - Microsoft Learn, Protect security settings with tamper protection
+tests:
+  - { given: true, want: pass }
+  - { given: false, want: fail }

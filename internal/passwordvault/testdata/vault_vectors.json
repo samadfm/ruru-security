@@ -1,0 +1,110 @@
+{
+  "argon2_params": {
+    "time": 3,
+    "memory": 65536,
+    "threads": 4,
+    "keylen": 32
+  },
+  "master_key_derivation": {
+    "master_password": "correct-horse-battery-staple",
+    "device_key_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+    "salt_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+    "master_key_b64": "zhvgJnL6xVXLE3vBmLafDc5O/NrCSOZsqhRUtHbcRMA="
+  },
+  "recovery_key_derivation": {
+    "recovery_key_b64": "ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA=",
+    "device_key_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+    "recovery_salt_b64": "MDEyMzQ1Njc4OWFiY2RlZmZlZGNiYTk4NzY1NDMyMTA=",
+    "master_key_b64": "XD5hnRN3UVN4f7Kg8taVXsdliejlOfDT19/j1Q5DAiA="
+  },
+  "hkdf_stretch": {
+    "master_key_b64": "zhvgJnL6xVXLE3vBmLafDc5O/NrCSOZsqhRUtHbcRMA=",
+    "vault_type": "personal",
+    "vault_id": "vault-id-123",
+    "stretched_master_b64": "xn+sn4dSRslmVnRa2PiUBEc4Y3dYeX82HsA4FKlgukM=",
+    "vek_wrap_key_b64": "qcN2Rz4iP1RkL+YibsqMsLYsh44CnRWIbOtsSgsCr/I=",
+    "x25519_wrap_key_b64": "t5GmA3hwbIurOQGgUf5J46/5f+YJVyY0LXyiI8Fpe6g="
+  },
+  "vek_wrap": {
+    "vek_wrap_key_b64": "qcN2Rz4iP1RkL+YibsqMsLYsh44CnRWIbOtsSgsCr/I=",
+    "vek_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+    "device_key_id": "device-key-123",
+    "nonce_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3",
+    "wrapped_vek_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3+Ruo6Ru3KRVLgcDZDigOsKeT/nNSBWGK0LSe6RysrhH74SY5FijMYRgcdlluFzF0"
+  },
+  "x25519_wrap": {
+    "vek_wrap_key_b64": "t5GmA3hwbIurOQGgUf5J46/5f+YJVyY0LXyiI8Fpe6g=",
+    "x25519_private_key_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZQA=",
+    "user_id": "user-123",
+    "nonce_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY4",
+    "wrapped_key_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY4C8AOL4yBYHhqsg8m1mJbNmvv99NJVjfqC9hLBlEwpSVGvA9TJDusFnDl+5VVI4AT"
+  },
+  "cvk_sealed_box": {
+    "cvk_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkAAA=",
+    "recipient_public_key_b64": "2/ygd0TRqiC1sebr6VaMzxUwnqJ9Zmo98HwJpoCThRI=",
+    "recipient_private_key_b64": "ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA=",
+    "sealed_box_b64": "Pmg6K9CYC+kOmJLd+uEtq3sJTE7SCkAZcsCla/h5Ki9maXhlZC1ub25jZS1mb3ItdGVzdC12ZWNEyH29D/50PfMmIxHFGuWg45jFDyQXVr1HT7G737dHJZ97YQpJ7LGTaCoh7/SUP9M="
+  },
+  "item_encryption": {
+    "vek_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=",
+    "tenant_id": "tenant-123",
+    "client_id": "client-456",
+    "item_id": "item-789",
+    "field_name": "password",
+    "item_key_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNlAAA=",
+    "nonce_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY5",
+    "ciphertext_b64": "lTL65LJtA4MvFpvuvgcnnLhzATRGXS36r7Z094+0IifTbID4FCfx5Nwos1VzbXUVaQC/riLjXNbc9GUPtIZOAB14IvMSqXnjYJAisEInq1GYHjS14YY+hM9/EasGaM8Hm5a3jo+pGAVYnwxhSvc=",
+    "wrapped_item_key_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY5B/U0+8DBYwIV88iRdCluSbaB1cEBA3/0kqj0tRhrvS5aAtSUmFpyOHwzuZkqlGTr",
+    "plaintext_b64": "eyJ1c2VybmFtZSI6InVzZXJAZXhhbXBsZS5jb20iLCJwYXNzd29yZCI6InNlY3JldCIsInVybCI6Imh0dHBzOi8vZXhhbXBsZS5jb20iLCJub3RlcyI6InRlc3QifQ=="
+  },
+  "recovery_key_round_trip": {
+    "recovery_key_b64": "ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA=",
+    "recovery_key_base32": "MZSWIY3CME4TQNZWGU2DGMRRGBTGKZDDMJQTSOBXGY2TIMZSGEYA\u0000\u0000\u0000\u0000"
+  },
+  "negative_vectors": {
+    "wrong_key": {
+      "ciphertext_b64": "lTL65LJtA4MvFpvuvgcnnLhzATRGXS36r7Z094+0IifTbID4FCfx5Nwos1VzbXUVaQC/riLjXNbc9GUPtIZOAB14IvMSqXnjYJAisEInq1GYHjS14YY+hM9/EasGaM8Hm5a3jo+pGAVYnwxhSvc=",
+      "nonce_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY5",
+      "aad_b64": "dGVuYW50LTEyMzpjbGllbnQtNDU2Oml0ZW0tNzg5OnBhc3N3b3Jk",
+      "wrong_key_b64": "ZmVkY2JhOTg3NjU0MzIxMGZlZGNiYTk4NzY1NDMyMTA="
+    },
+    "wrong_nonce": {
+      "ciphertext_b64": "lTL65LJtA4MvFpvuvgcnnLhzATRGXS36r7Z094+0IifTbID4FCfx5Nwos1VzbXUVaQC/riLjXNbc9GUPtIZOAB14IvMSqXnjYJAisEInq1GYHjS14YY+hM9/EasGaM8Hm5a3jo+pGAVYnwxhSvc=",
+      "correct_nonce_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY5",
+      "wrong_nonce_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTZh",
+      "aad_b64": "dGVuYW50LTEyMzpjbGllbnQtNDU2Oml0ZW0tNzg5OnBhc3N3b3Jk",
+      "key_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNlAAA="
+    },
+    "wrong_aad": {
+      "ciphertext_b64": "lTL65LJtA4MvFpvuvgcnnLhzATRGXS36r7Z094+0IifTbID4FCfx5Nwos1VzbXUVaQC/riLjXNbc9GUPtIZOAB14IvMSqXnjYJAisEInq1GYHjS14YY+hM9/EasGaM8Hm5a3jo+pGAVYnwxhSvc=",
+      "nonce_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY5",
+      "correct_aad_b64": "dGVuYW50LTEyMzpjbGllbnQtNDU2Oml0ZW0tNzg5OnBhc3N3b3Jk",
+      "wrong_aad_b64": "dGVuYW50LTEyMzpjbGllbnQtNDU2Oml0ZW0tNzg5OnVzZXJuYW1l",
+      "key_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNlAAA="
+    },
+    "flipped_ciphertext_bit": {
+      "original_ciphertext_b64": "lTL65LJtA4MvFpvuvgcnnLhzATRGXS36r7Z094+0IifTbID4FCfx5Nwos1VzbXUVaQC/riLjXNbc9GUPtIZOAB14IvMSqXnjYJAisEInq1GYHjS14YY+hM9/EasGaM8Hm5a3jo+pGAVYnwxhSvc=",
+      "flipped_ciphertext_b64": "lDL65LJtA4MvFpvuvgcnnLhzATRGXS36r7Z094+0IifTbID4FCfx5Nwos1VzbXUVaQC/riLjXNbc9GUPtIZOAB14IvMSqXnjYJAisEInq1GYHjS14YY+hM9/EasGaM8Hm5a3jo+pGAVYnwxhSvc=",
+      "nonce_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY5",
+      "aad_b64": "dGVuYW50LTEyMzpjbGllbnQtNDU2Oml0ZW0tNzg5OnBhc3N3b3Jk",
+      "key_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNlAAA=",
+      "bit_index": 0
+    },
+    "flipped_nonce_bit": {
+      "ciphertext_b64": "lTL65LJtA4MvFpvuvgcnnLhzATRGXS36r7Z094+0IifTbID4FCfx5Nwos1VzbXUVaQC/riLjXNbc9GUPtIZOAB14IvMSqXnjYJAisEInq1GYHjS14YY+hM9/EasGaM8Hm5a3jo+pGAVYnwxhSvc=",
+      "original_nonce_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY5",
+      "flipped_nonce_b64": "MTEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY5",
+      "aad_b64": "dGVuYW50LTEyMzpjbGllbnQtNDU2Oml0ZW0tNzg5OnBhc3N3b3Jk",
+      "key_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNlAAA=",
+      "bit_index": 0
+    },
+    "flipped_aad_bit": {
+      "ciphertext_b64": "lTL65LJtA4MvFpvuvgcnnLhzATRGXS36r7Z094+0IifTbID4FCfx5Nwos1VzbXUVaQC/riLjXNbc9GUPtIZOAB14IvMSqXnjYJAisEInq1GYHjS14YY+hM9/EasGaM8Hm5a3jo+pGAVYnwxhSvc=",
+      "nonce_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY5",
+      "original_aad_b64": "dGVuYW50LTEyMzpjbGllbnQtNDU2Oml0ZW0tNzg5OnBhc3N3b3Jk",
+      "flipped_aad_b64": "dWVuYW50LTEyMzpjbGllbnQtNDU2Oml0ZW0tNzg5OnBhc3N3b3Jk",
+      "key_b64": "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNlAAA=",
+      "bit_index": 0
+    }
+  }
+}

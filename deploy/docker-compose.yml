@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Self-hosted Ruru Server + PostgreSQL 16 deployment (ADR-030, T-057).
+# Set RURU_PG_SUPER_PASSWORD, RURU_OWNER_PASSWORD, and RURU_APP_PASSWORD in a
+# local .env file before running:
+#   docker compose -f deploy/docker-compose.yml up -d
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${RURU_PG_SUPER_PASSWORD:?Set RURU_PG_SUPER_PASSWORD in local .env}
+      RURU_OWNER_PASSWORD: ${RURU_OWNER_PASSWORD:?Set RURU_OWNER_PASSWORD in local .env}
+      RURU_APP_PASSWORD: ${RURU_APP_PASSWORD:?Set RURU_APP_PASSWORD in local .env}
+    volumes:
+      - ruru_pgdata:/var/lib/postgresql/data
+      - ./init/00-init-ruru.sh:/docker-entrypoint-initdb.d/00-init-ruru.sh:ro
+      - ../server/migrations:/ruru-migrations:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ruru_app -d ruru"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ruru_internal
+
+  ruru-server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.server
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      RURU_AGENT_ADDR: ":8443"
+      RURU_CONSOLE_ADDR: "0.0.0.0:9443"
+      RURU_DATA_DIR: "/var/lib/ruru"
+      RURU_CONSOLE_DIR: "/var/lib/ruru/console"
+      RURU_DATABASE_URL: "postgres://ruru_app:${RURU_APP_PASSWORD:?Set RURU_APP_PASSWORD in local .env}@postgres:5432/ruru?sslmode=disable"
+    ports:
+      # Agent mTLS port (the only port to forward on a router per ADR-030).
+      - "8443:8443"
+      # Console port bound to loopback by default; override RURU_CONSOLE_BIND with LAN IP if needed.
+      - "${RURU_CONSOLE_BIND:-127.0.0.1}:9443:9443"
+    volumes:
+      - ruru_data:/var/lib/ruru
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - ruru_internal
+
+volumes:
+  ruru_pgdata:
+  ruru_data:
+
+networks:
+  ruru_internal:
+    driver: bridge

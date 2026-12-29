@@ -1,0 +1,80 @@
+rules:
+  - id: ruru-go-raw-http-client
+    pattern-either:
+      - pattern: http.Get(...)
+      - pattern: http.DefaultClient
+      - pattern: '&http.Client{...}'
+      - pattern: http.Client{...}
+    message: "Use of http.Get, http.DefaultClient, or http.Client{} literals is forbidden outside the SSRF safe dialer package (internal/ssrfdialer). Use the safe dialer instead."
+    languages: [go]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-918: Server-Side Request Forgery (SSRF)"
+
+  - id: ruru-go-shell-exec
+    pattern-either:
+      - pattern: exec.Command("cmd", "/c", ...)
+      - pattern: exec.Command("cmd", "/C", ...)
+      - pattern: exec.Command("powershell", ...)
+      - pattern: exec.Command("pwsh", ...)
+      - pattern: exec.Command("sh", "-c", ...)
+      - pattern: exec.Command("bash", "-c", ...)
+      - pattern: exec.CommandContext($CTX, "cmd", "/c", ...)
+      - pattern: exec.CommandContext($CTX, "cmd", "/C", ...)
+      - pattern: exec.CommandContext($CTX, "powershell", ...)
+      - pattern: exec.CommandContext($CTX, "pwsh", ...)
+      - pattern: exec.CommandContext($CTX, "sh", "-c", ...)
+      - pattern: exec.CommandContext($CTX, "bash", "-c", ...)
+    message: "exec.Command or exec.CommandContext with shell (cmd, powershell, pwsh, sh, bash) and -c, /c, or -Command with non-constant arguments is forbidden. Use direct exec.Command with args array."
+    languages: [go]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-78: Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')"
+
+  - id: ruru-go-insecure-rand
+    pattern-either:
+      - pattern: import "math/rand"
+      - pattern: import "math/rand/v2"
+    message: "math/rand import is forbidden in internal and cmd packages outside tests. Use crypto/rand for security-sensitive code."
+    languages: [go]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator (PRNG)"
+
+  - id: ruru-go-unbounded-body
+    pattern-either:
+      - pattern: io.ReadAll($REQ.Body)
+      - pattern: io.ReadAll($R.Body)
+      - pattern: json.NewDecoder($REQ.Body)
+      - pattern: json.NewDecoder($R.Body)
+    message: "Reading request body without http.MaxBytesReader is forbidden. Always wrap request bodies with MaxBytesReader to prevent unbounded memory allocation."
+    languages: [go]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-400: Uncontrolled Resource Consumption"
+
+  - id: ruru-go-tenant-from-request
+    pattern-either:
+      - pattern: InTenants(...)
+      - pattern: store.InTenants(...)
+      - pattern: scope.TenantID(...)
+    message: "Tenant IDs passed to InTenants or store scope must come from the authenticated session, not from request body or URL values."
+    languages: [go]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-284: Improper Access Control"
+
+  - id: ruru-go-weak-kdf
+    pattern-either:
+      - pattern: argon2.IDKey($INPUT, $SALT, $TIME, $MEMORY, $THREADS, $KEYLEN)
+    message: "argon2.IDKey with memory below 65536 KiB (65536) or time below 3 is forbidden. Use at least 64 MiB memory and 3 iterations."
+    languages: [go]
+    severity: ERROR
+    metadata:
+      category: security
+      cwe: "CWE-916: Use of Password Hash With Insufficient Computational Effort"

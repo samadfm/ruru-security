@@ -1,0 +1,261 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+openapi: 3.1.0
+info:
+  title: Ruru Server REST API v1
+  version: 0.1.0
+  description: >
+    Self-hosted Ruru SMB security platform REST API served exclusively on the
+    console port (default 9443) under /api/v1/. Agent mTLS traffic uses port
+    8443 under /agent/v1/ (ADR-030, ADR-034).
+servers:
+  - url: https://127.0.0.1:9443
+    description: Local console listener (default)
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: __Host-ruru_session
+    csrfHeader:
+      type: apiKey
+      in: header
+      name: X-Ruru-CSRF
+    setupBootstrap:
+      type: apiKey
+      in: header
+      name: X-Ruru-Setup-Code
+paths:
+  /api/v1/setup/status:
+    get:
+      summary: Read installation setup status
+      responses:
+        "200":
+          description: Setup state and canonical origin
+  /api/v1/setup/register/begin:
+    post:
+      summary: Mint a single-use WebAuthn registration challenge for the initial Owner
+      security:
+        - setupBootstrap: []
+      responses:
+        "200":
+          description: Challenge ID and base64url challenge
+  /api/v1/setup/complete:
+    post:
+      summary: Complete first-start setup, create Owner and first Client, and disable wizard permanently
+      security:
+        - setupBootstrap: []
+      responses:
+        "201":
+          description: Owner created, recovery codes returned once, setup permanently locked
+        "410":
+          description: Setup already completed
+  /api/v1/auth/login/begin:
+    post:
+      summary: Start passkey sign-in ceremony
+      responses:
+        "200":
+          description: Challenge ID and base64url challenge
+  /api/v1/auth/login/complete:
+    post:
+      summary: Complete passkey sign-in and issue __Host-ruru_session cookie + CSRF token
+      responses:
+        "200":
+          description: Authenticated session metadata
+  /api/v1/auth/logout:
+    post:
+      summary: Revoke active session and clear cookie
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200":
+          description: Logged out
+  /api/v1/auth/me:
+    get:
+      summary: Return current signed-in admin and CSRF token
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Current admin profile
+  /api/v1/auth/sessions:
+    get:
+      summary: List active sessions for signed-in admin
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Active session list
+  /api/v1/auth/sessions/{sessionID}:
+    delete:
+      summary: Revoke a specific session belonging to the signed-in admin
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200":
+          description: Session revoked
+  /api/v1/dashboards/installation:
+    get:
+      summary: Installation-wide MSP dashboard summary (Owner/MSP Admin only)
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Aggregated fleet posture, device counts, and alerts
+  /api/v1/clients:
+    get:
+      summary: List Clients visible to signed-in admin
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Client list
+    post:
+      summary: Create a Client (including self-Client option per ADR-034)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201":
+          description: Created Client with recommended modules enabled
+  /api/v1/clients/{clientID}:
+    get:
+      summary: Get 1 Client
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Client details
+    patch:
+      summary: Update Client metadata or default modules
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200":
+          description: Updated Client
+  /api/v1/clients/{clientID}/dashboard:
+    get:
+      summary: Client dashboard summary with Defender coverage, module coverage, and alert counts
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Client dashboard
+  /api/v1/clients/{clientID}/tokens:
+    get:
+      summary: List enrollment tokens for a Client
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Token records (hashes never returned)
+    post:
+      summary: Mint a new enrollment token for a Client
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201":
+          description: Plain token returned once plus token record
+  /api/v1/clients/{clientID}/installer:
+    post:
+      summary: Generate a per-Client enrollment bundle and 1-line Windows/Linux install commands
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "201":
+          description: Signed bundle metadata, CA pin, PowerShell and shell commands
+  /api/v1/clients/{clientID}/devices:
+    get:
+      summary: List enrolled devices for a Client
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Device list
+  /api/v1/clients/{clientID}/devices/{deviceID}:
+    get:
+      summary: Get full device detail (inventory, disks, software, posture, Defender)
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Device details
+  /api/v1/clients/{clientID}/devices/{deviceID}/modules:
+    patch:
+      summary: Turn security modules on or off for a device (opt-out model)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200":
+          description: Updated device
+  /api/v1/clients/{clientID}/policies:
+    get:
+      summary: Read active Client protection policy
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Policy document
+    put:
+      summary: Save Client protection policy (recommended or strict)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200":
+          description: Updated policy
+  /api/v1/clients/{clientID}/alerts:
+    get:
+      summary: List alerts for a Client
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Alert list
+  /api/v1/clients/{clientID}/alerts/{alertID}/ack:
+    post:
+      summary: Acknowledge an alert
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200":
+          description: Updated alert
+  /api/v1/settings/smtp/presets:
+    get:
+      summary: List built-in SMTP provider presets (Microsoft 365, Google Workspace, Generic TLS)
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: Preset list
+  /api/v1/settings/smtp:
+    get:
+      summary: Read installation SMTP settings (password omitted)
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: SMTP configuration
+    put:
+      summary: Save installation SMTP settings (TLS mandatory; installation-wide only)
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200":
+          description: Saved SMTP settings
+  /api/v1/settings/smtp/test:
+    post:
+      summary: Send a test email through the saved installation SMTP settings
+      security:
+        - sessionCookie: []
+          csrfHeader: []
+      responses:
+        "200":
+          description: Test email sent

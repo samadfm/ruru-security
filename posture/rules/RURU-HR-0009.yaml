@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+id: RURU-HR-0009
+version: 1
+status: active
+severity: high
+category: network
+plain_title: Remote access to computers is protected
+business_risk: Unprotected remote access can let someone enter a computer from outside. They may reach business files.
+evaluate:
+  kind: fleet_all_pass_any_of
+  checks: [RURU-POS-0010, RURU-POS-1005]
+requires_telemetry: [check:RURU-POS-0010, check:RURU-POS-1005]
+scope_platforms: [windows10, windows11, linux]
+remediation:
+  manual_from_check: RURU-POS-0010
+insurer_question: Is remote access to computers protected?
