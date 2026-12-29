@@ -45,6 +45,7 @@
     devices: ApiDevice[];
     alerts: ApiAlert[];
     currentAdmin?: AuthMeResponse['admin'] | null;
+    installMode?: 'single_company' | 'provider';
     onBack: () => void;
     onOpenDevice: (id: string) => void;
     onAddDevices: (clientId: string) => void;
@@ -56,11 +57,13 @@
     devices,
     alerts,
     currentAdmin = null,
+    installMode = 'single_company',
     onBack,
     onOpenDevice,
     onAddDevices,
     onClientUpdated,
   }: Props = $props();
+  const isSingleCompany = $derived(installMode === 'single_company');
 
   async function handleClientUpdated(): Promise<void> {
     await onClientUpdated();
@@ -527,7 +530,7 @@
 <!-- Breadcrumbs -->
 <nav class="glass-breadcrumbs" aria-label="Breadcrumb">
   <ol>
-    <li><a href="#/clients" onclick={onBack}>Clients</a></li>
+    <li><a href="#/clients" onclick={onBack}>{isSingleCompany ? 'Sites' : 'Clients'}</a></li>
     <li class="separator" aria-hidden="true">/</li>
     <li><span aria-current="page">{client.name}</span></li>
     <li class="separator" aria-hidden="true">/</li>
@@ -541,7 +544,7 @@
          activeTab === 'policies' ? 'Policies' :
          activeTab === 'activity' ? 'Activity' :
          activeTab === 'reports' ? 'Reports' :
-         'Client settings'}
+         isSingleCompany ? 'Site settings' : 'Client settings'}
       </span>
     </li>
   </ol>
@@ -550,7 +553,7 @@
 <PageHeader title={client.name} detail={`${client.country || 'NZ'} · ${client.device_count} devices · ${client.measured_device_count > 0 ? `Security score ${client.posture_score}/100` : 'Not measured yet'}`} {help}>
   {#snippet actions()}
     <div class="glass-action-row">
-      <Button variant="secondary" onclick={onBack}>Back to Clients</Button>
+      <Button variant="secondary" onclick={onBack}>{isSingleCompany ? 'Back to Sites' : 'Back to Clients'}</Button>
       <Button onclick={() => onAddDevices(client.id)}>Add devices</Button>
     </div>
   {/snippet}
@@ -567,7 +570,7 @@
       { id: 'policies', label: 'Policies' },
       { id: 'activity', label: 'Activity' },
       { id: 'reports', label: 'Reports' },
-      { id: 'settings', label: 'Client settings' },
+      { id: 'settings', label: isSingleCompany ? 'Site settings' : 'Client settings' },
     ]}
     active={activeTab}
     onchange={(id) => selectTab(id as ClientTab)}
@@ -584,9 +587,9 @@
           { id: 'reports', label: 'Reports' },
           { id: 'exposure', label: 'Exposure monitoring' },
           { id: 'email-connectors', label: 'Email connectors' },
-          { id: 'privacy', label: 'Privacy' },
+          ...(!isSingleCompany ? [{ id: 'privacy', label: 'Privacy' }] : []),
           { id: 'users', label: 'Users and sign in' },
-          { id: 'web-filtering-profiles', label: 'Web filtering profiles' },
+          ...(!isSingleCompany ? [{ id: 'web-filtering-profiles', label: 'Web filtering profiles' }] : []),
           { id: 'features', label: 'Features' },
           { id: 'remote-relay', label: 'Remote desktop relay' },
         ]}
@@ -605,7 +608,7 @@
     </Card>
     <Card>
       <div class="metric-value">{client.measured_device_count > 0 ? `${client.posture_score}/100` : 'Not measured yet'}</div>
-      <div class="metric-label">Client security score</div>
+      <div class="metric-label">Company security score</div>
     </Card>
     <Card>
       <div class="metric-value">{defenderProtected} / {defenderDevices.length}</div>
@@ -621,7 +624,7 @@
 
   <!-- Setup checklist card -->
   <Card heading="Setup checklist">
-    <p class="card-desc">Complete these steps to get the most out of Ruru for this Client.</p>
+    <p class="card-desc">Complete these steps to get the most out of Ruru for your Company.</p>
     <div class="checklist">
       <div class="checklist-item">
         <span class="check-icon {client.device_count > 0 ? 'done' : 'pending'}">{client.device_count > 0 ? '✓' : '○'}</span>
@@ -641,7 +644,7 @@
         <span class="check-icon {clientEmailSettings?.display_name ? 'done' : 'pending'}">{clientEmailSettings?.display_name ? '✓' : '○'}</span>
         <div>
           <strong>Set email identity</strong>
-          <span class="check-desc">Display name and Reply-To configured for this Client.</span>
+          <span class="check-desc">Display name and Reply-To configured for your Company.</span>
         </div>
       </div>
       <div class="checklist-item">
@@ -695,7 +698,7 @@
   <section class="card">
     <h3>Devices ({devices.length})</h3>
     {#if devices.length === 0}
-      <EmptyState title="No devices enrolled yet" detail="Click Add devices to generate an installer command for this Client.">
+      <EmptyState title="No devices enrolled yet" detail="Click Add devices to generate an installer command for your Company.">
         {#snippet action()}
           <Button onclick={() => onAddDevices(client.id)}>Add devices</Button>
         {/snippet}
@@ -703,7 +706,7 @@
     {:else}
       <div class="glass-table-wrap">
         <table class="glass-table">
-          <caption class="glass-visually-hidden">Devices enrolled in this Client with status, posture score, and modules</caption>
+          <caption class="glass-visually-hidden">Devices enrolled in your Company with status, posture score, and modules</caption>
           <thead>
             <tr>
               <th scope="col">Device</th>
@@ -786,7 +789,7 @@
               severity: item.severity,
               age_days: item.age_days,
             }))}
-            caption="Pending patches in this Client"
+            caption="Pending patches in your Company"
           >
             {#snippet cell(row, key)}
               {#if key === 'device'}
@@ -840,7 +843,7 @@
               resource_path: det.resource_path,
               detected_at: det.detected_at,
             }))}
-            caption="Threat detections in this Client"
+            caption="Threat detections in your Company"
           >
             {#snippet cell(row, key)}
               {#if key === 'device'}
@@ -873,7 +876,7 @@
       <div class="glass-notice glass-notice--warning" role="alert">{policyErr} <Button variant="secondary" onclick={() => void loadPolicy()}>Try again</Button></div>
     {:else if policy}
       <div class="glass-notice glass-notice--success" role="status">
-        Policy <strong>{policy.name}</strong> ({policy.template}) is assigned to this Client.
+        Policy <strong>{policy.name}</strong> ({policy.template}) is assigned to your Company.
         <Button variant="secondary" onclick={() => { activeTab = 'policies'; }}>Manage policy</Button>
       </div>
     {:else}
@@ -919,7 +922,7 @@
       </div>
     {:else}
       <div class="glass-notice">
-        <strong>No policy assigned to this Client.</strong> Devices will use the default Recommended template until you assign one.
+        <strong>No policy assigned to your Company.</strong> Devices will use the default Recommended template until you assign one.
       </div>
       <div class="policy-actions">
         <label class="setting-label" for="policy-template-select">Assign a policy template</label>
@@ -943,7 +946,7 @@
 
   {#if showCreateTemplate}
     <Modal open={showCreateTemplate} title="Create new policy template" onclose={closeCreateTemplate}>
-      <p class="glass-card__subheading">Configure the template settings, then assign it to this Client.</p>
+      <p class="glass-card__subheading">Configure the template settings, then assign it to your Company.</p>
       <div class="editor-tabs">
         <Tabs tabs={templateTabs} active={editorTabs} onchange={(id) => editorTabs = id as typeof editorTabs} />
       </div>
@@ -1179,7 +1182,7 @@
         {#if monthlyReportSettings?.enabled}
           <p>Reports are scheduled to run on day {monthlyReportSettings.day_of_month} of each month.</p>
         {:else}
-          <p>Monthly compliance reports are not enabled for this Client.</p>
+          <p>Monthly compliance reports are not enabled for your Company.</p>
         {/if}
       </div>
       <div class="glass-action-row">
@@ -1207,7 +1210,7 @@
         {#if monthlyReportSettings?.enabled}
           <p>Reports are scheduled to run on day {monthlyReportSettings.day_of_month} of each month.</p>
         {:else}
-          <p>Monthly compliance reports are not enabled for this Client.</p>
+          <p>Monthly compliance reports are not enabled for your Company.</p>
         {/if}
       </div>
       <div class="glass-action-row">
@@ -1237,7 +1240,7 @@
           generated_at: snap.generated_at,
           pdf_size_bytes: snap.pdf_size_bytes,
         }))}
-        caption="Monthly compliance report snapshots for this Client"
+        caption="Monthly compliance report snapshots for your Company"
       >
         {#snippet cell(row, key)}
           {#if key === 'period'}
@@ -1275,7 +1278,7 @@
   </section>
   {:else if activeTab === 'settings'}
   {#if activeSettingsTab === 'profile'}
-    <ClientProfileSettings {client} {currentAdmin} onSaved={onClientUpdated} />
+    <ClientProfileSettings {client} {currentAdmin} {installMode} onSaved={onClientUpdated} />
   {:else if activeSettingsTab === 'sites'}
     <ClientSitesSettings clientId={client.id} {currentAdmin} onSaved={onClientUpdated} />
   {:else if activeSettingsTab === 'recipients'}

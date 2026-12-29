@@ -110,7 +110,7 @@
   });
 </script>
 
-<Card heading="Monthly compliance report" subheading="Configure the compliance report for this Client. Choose a weekly or monthly cadence. Weekly runs every Monday covering the previous 7 days. Monthly runs on the selected day covering the previous calendar month.">
+<Card heading="Monthly compliance report" subheading="Configure the compliance report for your Company. Choose a weekly or monthly cadence. Weekly runs every Monday covering the previous 7 days. Monthly runs on the selected day covering the previous calendar month.">
   {#if saveSuccess}
     <div class="glass-notice glass-notice--success" role="status" style="margin-bottom: var(--glass-space-3);">{saveSuccess}</div>
   {/if}
@@ -135,7 +135,7 @@
           bind:checked={settings.enabled}
           disabled={!canManage || saving}
         />
-        <InfoTip text="Enable or disable the compliance report for this Client." />
+        <InfoTip text="Enable or disable the compliance report for your Company." />
       </div>
 
       <div class="glass-form-row">
@@ -222,15 +222,15 @@
 
       <div class="glass-form-row">
         <span class="glass-field__label">
-          <label for="monthly-report-client-branding">Use Client branding</label>
+          <label for="monthly-report-client-branding">Use Company branding</label>
         </span>
         <Toggle
           id="monthly-report-client-branding"
-          label="Use Client branding"
+          label="Use Company branding"
           bind:checked={settings.msp_branding_override}
           disabled={!canManage || saving}
         />
-        <InfoTip text="When enabled, the report uses this Client's branding (logo, colours) instead of the MSP's branding." />
+        <InfoTip text="When enabled, the report uses your Company's branding (logo, colours) instead of the MSP's branding." />
       </div>
 
       <div class="glass-action-row" style="margin-top: var(--glass-space-4); padding-top: var(--glass-space-4); border-top: 1px solid rgba(255,255,255,0.08);">

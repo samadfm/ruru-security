@@ -1119,6 +1119,7 @@ export interface SetupStatusResponse {
   canonical_origin: string;
   allowed_origins?: string[];
   console_mode?: 'localhost' | 'lan' | string;
+  install_mode?: 'single_company' | 'provider';
   console_rp_id?: string;
   console_ca_sha256?: string;
   smtp_configured?: boolean;
@@ -1307,6 +1308,7 @@ export interface AuthMeResponse {
   session_id: string;
   expires_at: string;
   csrf_token: string;
+  install_mode?: 'single_company' | 'provider';
 }
 
 let csrfToken: string | null = null;
@@ -2686,12 +2688,17 @@ export const ruruApi = {
     apiPost<ApiClientSite>(`/api/v1/clients/${encodeURIComponent(clientId)}/sites`, { name }),
   renameClientSite: (clientId: string, siteId: string, name: string) =>
     apiPatch<ApiClientSite>(`/api/v1/clients/${encodeURIComponent(clientId)}/sites/${encodeURIComponent(siteId)}`, { name }),
-  deleteClientSite: (clientId: string, siteId: string) =>
-    requestJSON<{ deleted: boolean; id: string }>(
+  deleteClientSite: async (clientId: string, siteId: string) => {
+    const stepup = await performPasskeyStepUp('site.delete', {
+      client_id: clientId,
+      site_id: siteId
+    });
+    return requestJSON<{ deleted: boolean; id: string }>(
       'DELETE',
       `/api/v1/clients/${encodeURIComponent(clientId)}/sites/${encodeURIComponent(siteId)}`,
-      {}
-    ),
+      { stepup }
+    );
+  },
   listClientRecipients: (clientId: string) =>
     apiGet<{ recipients: ApiClientRecipient[] }>(`/api/v1/clients/${encodeURIComponent(clientId)}/recipients`),
   createClientRecipient: (clientId: string, payload: { name: string; email: string; alert_categories: string[]; report_types: string[]; min_severity: string }) =>

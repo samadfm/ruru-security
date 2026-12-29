@@ -53,6 +53,7 @@ func TestPgAllGetRoutesNo500(t *testing.T) {
 	}
 
 	srv, err := NewServer(Dependencies{
+		InstallMode:     InstallModeProvider,
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
 		Store:           pg,

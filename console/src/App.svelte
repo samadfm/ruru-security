@@ -342,6 +342,11 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
   let apiUnreachableBanner = $state(false);
   let loadError = $state('');
   let setupStatus = $state<SetupStatusResponse | null>(null);
+  let sessionInstallMode = $state<'single_company' | 'provider' | null>(null);
+  const installMode = $derived<'single_company' | 'provider'>(
+    sessionInstallMode ?? setupStatus?.install_mode ?? 'single_company'
+  );
+  const isSingleCompany = $derived(installMode === 'single_company');
   let currentUser = $state<AuthMeResponse['admin'] | null>(null);
 
   let loginEmail = $state('');
@@ -422,11 +427,13 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
     try {
       const clientRes = await ruruApi.listClients();
       clients = clientRes.clients ?? [];
-      if (currentUser.role === 'owner' || currentUser.role === 'msp_admin') {
+      if (!isSingleCompany && (currentUser.role === 'owner' || currentUser.role === 'msp_admin')) {
         dashboard = await ruruApi.installationDashboard();
         if (dashboard.clients && dashboard.clients.length > 0) {
           clients = dashboard.clients;
         }
+      } else {
+        dashboard = null;
       }
       if (!selectedClientId && clients[0]) {
         selectedClientId = clients[0].id;
@@ -512,8 +519,21 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
         return;
       }
 
-      // Check for Client portal route /c/{shortName}
+      // In single_company mode, provider-only routes redirect to the dashboard.
+      const singleCompany = (setupStatus.install_mode ?? 'single_company') === 'single_company';
       const path = window.location.pathname;
+      if (singleCompany && /^\/(?:h\/|signup(?:\/|$)|home(?:\/|$)|privacy(?:\/|$)|kids(?:\/|$))/.test(path)) {
+        window.history.replaceState({}, '', '/');
+        homePortalMode = false;
+        homeSignupMode = false;
+        homeSignupAvailable = false;
+        privacySettingsMode = false;
+        profilesMode = false;
+        activePage = 'dashboard';
+        activeNavKey = 'dashboard';
+      }
+
+      // Check for Client portal route /c/{shortName}
       const clientPortalMatch = path.match(/^\/c\/([^/]+)(?:\/|$)/);
       if (clientPortalMatch && clientPortalMatch[1]) {
         const shortName: string = clientPortalMatch[1];
@@ -546,7 +566,7 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
       }
 
       // Check for Home customer portal route /h/{shortName}
-      const homePortalMatch = path.match(/^\/h\/([^/]+)(?:\/|$)/);
+      const homePortalMatch = !singleCompany ? path.match(/^\/h\/([^/]+)(?:\/|$)/) : null;
       if (homePortalMatch && homePortalMatch[1]) {
         const shortName: string = homePortalMatch[1];
         try {
@@ -572,7 +592,7 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
       }
 
       // Check for Home sign-up route /signup
-      const signupMatch = path.match(/^\/signup(?:\/|$)/);
+      const signupMatch = !singleCompany ? path.match(/^\/signup(?:\/|$)/) : null;
       if (signupMatch) {
         homeSignupMode = true;
         homeSignupAvailable = Boolean(setupStatus.home_signup_enabled);
@@ -583,16 +603,19 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
       homeSignupMode = false;
       homeSignupAvailable = false;
 
-      if (/^\/home(?:\/|$)/.test(path)) {
-        activePage = 'home';
-        activeNavKey = 'home';
+      if (!singleCompany) {
+        if (/^\/home(?:\/|$)/.test(path)) {
+          activePage = 'home';
+          activeNavKey = 'home';
+        }
       }
 
       try {
         const me = await ruruApi.me();
         currentUser = me.admin;
+        sessionInstallMode = me.install_mode ?? null;
         setCsrfToken(me.csrf_token);
-        if (!/^\/home(?:\/|$)/.test(path)) {
+        if (singleCompany || !/^\/home(?:\/|$)/.test(path)) {
           restoreRememberedPage();
         }
         await refreshAllData();
@@ -885,6 +908,9 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
       if (!raw) return;
       const saved = JSON.parse(raw) as { page?: PageId; navKey?: string };
       if (!saved.page || NON_RESTORABLE_PAGES.includes(saved.page)) return;
+      if (isSingleCompany && (saved.page === 'home' || saved.page === 'home-customer' || saved.page === 'usage')) {
+        return;
+      }
       activePage = saved.page;
       activeNavKey = saved.navKey ?? saved.page;
     } catch {
@@ -893,6 +919,10 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
   }
 
   function navigateTo(page: PageId, navKey?: string, anchor?: string): void {
+    if (isSingleCompany && (page === 'home' || page === 'home-customer' || page === 'usage')) {
+      page = 'dashboard';
+      navKey = 'dashboard';
+    }
     activePage = page;
     activeNavKey = navKey ?? page;
     rememberPage(page, navKey ?? page);
@@ -949,11 +979,13 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
       case 'setup-wizard':
         return 'First start setup';
       case 'clients':
-        return 'Clients';
+        return isSingleCompany ? 'Sites' : 'Clients';
       case 'health':
         return 'Health';
       case 'client-detail':
-        return selectedClient ? `Client: ${selectedClient.name}` : 'Client overview';
+        return isSingleCompany
+          ? (selectedClient ? `Site: ${selectedClient.name}` : 'Site overview')
+          : (selectedClient ? `Client: ${selectedClient.name}` : 'Client overview');
       case 'devices':
         return 'Managed devices';
       case 'device-detail':
@@ -1036,6 +1068,7 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
     <SetupWizardPage
       serverAddresses={setupStatus.server_addresses}
       detectedAgentAddresses={setupStatus.detected_agent_addresses ?? []}
+      installMode={installMode}
       onFinish={async () => {
         await bootstrap();
       }}
@@ -1068,7 +1101,7 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
       loginError = '';
     }}
   />
-{:else if !loading && homePortalMode}
+{:else if !loading && !isSingleCompany && homePortalMode}
   <HomeCustomerPortal
     customerName={homePortalCustomerName}
     onSignOut={() => {
@@ -1076,7 +1109,7 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
       window.location.pathname = '/';
     }}
   />
-{:else if !loading && homeSignupMode}
+{:else if !loading && !isSingleCompany && homeSignupMode}
   {#if homeSignupAvailable}
     <HomeSignUpPage
       installationName={setupStatus?.installation_name ?? ''}
@@ -1092,7 +1125,7 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
       </Card>
     </main>
   {/if}
-{:else if !loading && privacySettingsMode}
+{:else if !loading && !isSingleCompany && privacySettingsMode}
   <PrivacySettingsPage
     tenantId={privacySettingsTenantId}
     tenantName={privacySettingsTenantName}
@@ -1101,7 +1134,7 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
       activePage = 'client-detail';
     }}
   />
-{:else if !loading && profilesMode}
+{:else if !loading && !isSingleCompany && profilesMode}
   <KidsProfilesPage
     tenantId={profilesTenantId}
     tenantName={profilesTenantName}
@@ -1158,7 +1191,7 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
       items={mainNavItems.map((item) => ({
         key: item.key,
         id: item.id,
-        label: item.expertLabel,
+        label: isSingleCompany && item.id === 'clients' ? 'Sites' : item.expertLabel,
         iconPath: item.iconPath,
         badge: item.badge,
         active: activePage === item.id || (activePage === 'device-detail' && item.id === 'devices') || (activePage === 'client-detail' && item.id === 'clients'),
@@ -1172,7 +1205,7 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
           }
           navigateTo(item.id, item.key);
         },
-      }))}
+      })).filter((item) => !isSingleCompany || (item.id !== 'home' && item.id !== 'usage'))}
       protectedItems={protectionNavItems
         .filter((item) => isFeatureEnabled(item.featureFlag) && (!isHomeEdition || (item.id !== 'protection-templates' && item.id !== 'protection-application-control')))
         .map((item) => ({
@@ -1231,7 +1264,7 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
               <Skeleton lines={4} label="Loading computers" />
             </Card>
           </div>
-        {:else if activePage === 'dashboard'}
+        {:else if activePage === 'dashboard' || (isSingleCompany && (activePage === 'home' || activePage === 'home-customer' || activePage === 'usage'))}
           <DashboardPage
             {dashboard}
             {scoreTrends}
@@ -1242,14 +1275,15 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
             onOpenDevice={openDevice}
             onNavigate={navigateTo}
             isHomeEdition={isHomeEdition}
+            installMode={installMode}
             setupStatus={setupStatus}
             currentUserEmail={currentUser?.email ?? ''}
           />
-        {:else if activePage === 'home'}
+        {:else if activePage === 'home' && !isSingleCompany}
           <HomePage
             onOpenCustomer={openHomeCustomer}
           />
-        {:else if activePage === 'home-customer' && selectedHomeCustomer}
+        {:else if activePage === 'home-customer' && !isSingleCompany && selectedHomeCustomer}
           <HomeCustomerPage
             customer={selectedHomeCustomer}
             onBack={() => navigateTo('home')}
@@ -1259,6 +1293,8 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
             {clients}
             loading={loading || refreshing}
             error={loadError}
+            installMode={installMode}
+            currentAdmin={currentUser}
             onOpenClient={openClient}
             onAddDevices={openAddDevices}
             onClientCreated={refreshAllData}
@@ -1277,6 +1313,7 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
             {devices}
             {alerts}
             currentAdmin={currentUser}
+            installMode={installMode}
             onBack={() => navigateTo(isHomeEdition ? 'dashboard' : 'clients')}
             onOpenDevice={openDevice}
             onAddDevices={openAddDevices}

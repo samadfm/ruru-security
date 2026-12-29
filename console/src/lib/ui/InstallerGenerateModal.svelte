@@ -35,7 +35,7 @@
     err = '';
     bundle = null;
     try {
-      const label = `Installer for ${clientName.trim() || 'this Client'}`;
+      const label = `Installer for ${clientName.trim() || 'your Company'}`;
       // Must match Go stepUpTokenCreateV1 after canonicalTokenTarget.
       const stepUpPayload = {
         client_id: clientId.trim(),
@@ -113,7 +113,7 @@
       </div>
     {/if}
     <p class="installer-hint">
-      Run the command on each computer you want to join this Client. One token enrolls
+      Run the command on each computer you want to join your Company. One token enrolls
       one computer (single use).
     </p>
     <div class="glass-action-row" style="margin-top: var(--glass-space-4);">

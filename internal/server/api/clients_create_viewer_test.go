@@ -54,6 +54,7 @@ func TestClientCreateViewer403(t *testing.T) {
 		Now:             clock,
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
+		InstallMode:     InstallModeProvider,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -118,7 +118,7 @@
         rolloutMode,
         rolloutMode === 'pinned' ? pinnedReleaseId : undefined
       );
-      notice = 'Saved update setting for this Client.';
+      notice = 'Saved update setting for your Company.';
     } catch (err) {
       errMsg = err instanceof Error ? err.message : 'Could not save update setting.';
     } finally {
@@ -281,7 +281,7 @@
 
   {#if clients.length > 0}
     <form class="mt-16" onsubmit={handleSaveRollout}>
-      <h3>Rollout per Client</h3>
+      <h3>Rollout per Company</h3>
       <p class="meta-line">Automatic updates are enabled by default. Choose Pinned to stay on a specific version, or Paused to stop updates.</p>
       <div class="form-grid">
         <div class="form-field">
@@ -329,7 +329,7 @@
     <div class="mt-16">
       <h3>Agent version per device</h3>
       {#if devices.length === 0}
-        <p class="meta-line">No devices enrolled for this Client yet.</p>
+        <p class="meta-line">No devices enrolled for your Company yet.</p>
       {:else}
         <table class="data-table">
           <thead>
@@ -372,7 +372,7 @@
     <div class="mt-16">
       <h3>Recent rollbacks</h3>
       {#if rollbacks.length === 0}
-        <p class="meta-line">No rollbacks recorded for this Client.</p>
+        <p class="meta-line">No rollbacks recorded for your Company.</p>
       {:else}
         <ul>
           {#each rollbacks as rb (rb.id)}

@@ -499,7 +499,7 @@
         <Button variant="secondary" onclick={() => { /* change assignment */ }}>Change assignment</Button>
       </div>
     {:else}
-      <p class="glass-muted">No policy template assigned to this Client.</p>
+      <p class="glass-muted">No policy template assigned to your Company.</p>
       <Button variant="secondary" onclick={() => { /* assign */ }}>Assign template</Button>
     {/if}
   </Card>
@@ -508,7 +508,7 @@
   <Card heading="Devices using templates">
     <p class="glass-muted">Per device overrides and effective template display (B-055 section 1.5).</p>
     <div class="glass-device-state-notice">
-      <p>Device policy override requires agent reporting. Devices inherit the Client template unless overridden.</p>
+      <p>Device policy override requires agent reporting. Devices inherit your Company template unless overridden.</p>
     </div>
   </Card>
 {/if}

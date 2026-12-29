@@ -27,6 +27,7 @@ import { fixActionText } from '../lib/findingLabels';
     onOpenDevice: (id: string) => void;
     onNavigate: (page: PageId, navKey?: string, anchor?: string) => void;
     isHomeEdition?: boolean;
+    installMode?: 'single_company' | 'provider';
     setupStatus?: SetupStatusResponse | null;
     currentUserEmail?: string;
   }
@@ -41,9 +42,11 @@ import { fixActionText } from '../lib/findingLabels';
     onOpenDevice,
     onNavigate,
     isHomeEdition = false,
+    installMode = 'single_company',
     setupStatus = null,
     currentUserEmail = '',
   }: Props = $props();
+  const isSingleCompany = $derived(installMode === 'single_company');
 
   let showScoreDrawer = $state(false);
   let postureCatalogue = $state<Record<string, ApiPostureCatalogueCheck>>({});
@@ -87,15 +90,19 @@ import { fixActionText } from '../lib/findingLabels';
   );
 
   const onboardingSteps = $derived<OnboardingStep[]>([
-    {
-      id: 'create-client',
-      title: 'Create your first Client',
-      description: 'A Client is an organisation you manage. Start by adding one.',
-      done: effectiveClients.length > 0,
-      buttonText: 'Add Client',
-      buttonAction: () => onNavigate('clients'),
-      infoTipText: 'Clients are the top-level containers for devices, policies, and alerts. Each Client has its own settings and device enrolment tokens.',
-    },
+    ...(!isSingleCompany
+      ? [
+          {
+            id: 'create-client',
+            title: 'Create your first Client',
+            description: 'A Client is an organisation you manage. Start by adding one.',
+            done: effectiveClients.length > 0,
+            buttonText: 'Add Client',
+            buttonAction: () => onNavigate('clients'),
+            infoTipText: 'Clients are the top-level containers for devices, policies, and alerts. Each Client has its own settings and device enrolment tokens.',
+          },
+        ]
+      : []),
     {
       id: 'enroll-device',
       title: 'Enroll your first device',
@@ -451,7 +458,7 @@ import { fixActionText } from '../lib/findingLabels';
             <thead>
               <tr>
                 <th>Severity</th>
-                <th>Client</th>
+                {#if !isSingleCompany}<th>Client</th>{/if}
                 <th>Device</th>
                 <th>Alert</th>
                 <th>Time</th>
@@ -461,7 +468,7 @@ import { fixActionText } from '../lib/findingLabels';
               {#each openAlerts.slice(0, 5) as alert (alert.id)}
                 <tr>
                   <td><Badge tone={severityBadgeClass(alert.severity)}>{severityLabel(alert.severity)}</Badge></td>
-                  <td>{getClientName(alert.tenant_id)}</td>
+                  {#if !isSingleCompany}<td>{getClientName(alert.tenant_id)}</td>{/if}
                   <td>{alert.device_name || 'Unknown device'}</td>
                   <td>{alert.title}</td>
                   <td>{formatRelativeTime(alert.created_at)}</td>
@@ -484,7 +491,7 @@ import { fixActionText } from '../lib/findingLabels';
 {/if}
 {#if !isHomeEdition}
   <!-- Standard/Pro Edition Dashboard (existing) -->
-  <Card heading="Fleet Posture Score" subheading="Deterministic posture score across {totalDevices} managed device(s) in {effectiveClients.length} Client organisation(s). Agents keep protecting locally even if this Server is unreachable.">
+  <Card heading="Fleet Posture Score" subheading={isSingleCompany ? `Deterministic posture score across ${totalDevices} managed device(s). Agents keep protecting locally even if this Server is unreachable.` : `Deterministic posture score across ${totalDevices} managed device(s) in ${effectiveClients.length} Client organisation(s). Agents keep protecting locally even if this Server is unreachable.`}>
     <div class="score-panel" style="display: flex; align-items: center; gap: var(--glass-space-6); flex-wrap: wrap;">
       <Button variant="secondary" size="sm" ariaLabel={`Fleet security score ${avgScore} out of 100. Click to inspect deductions.`} onclick={() => {
         showScoreDrawer = true;
@@ -517,8 +524,8 @@ import { fixActionText } from '../lib/findingLabels';
       <div class="metric-label" style="font-size: var(--glass-type-sm); color: var(--glass-text-secondary);">Devices online</div>
     </Card>
     <Card>
-      <div class="metric-value" style="font-size: var(--glass-type-3xl); font-weight: var(--glass-weight-bold); line-height: 1.2; margin-bottom: var(--glass-space-1);">{effectiveClients.length}</div>
-      <div class="metric-label" style="font-size: var(--glass-type-sm); color: var(--glass-text-secondary);">Managed Clients</div>
+      <div class="metric-value" style="font-size: var(--glass-type-3xl); font-weight: var(--glass-weight-bold); line-height: 1.2; margin-bottom: var(--glass-space-1);">{isSingleCompany ? offlineCount : effectiveClients.length}</div>
+      <div class="metric-label" style="font-size: var(--glass-type-sm); color: var(--glass-text-secondary);">{isSingleCompany ? 'Offline devices' : 'Managed Clients'}</div>
     </Card>
     <Card>
       <div class="metric-value" style="font-size: var(--glass-type-3xl); font-weight: var(--glass-weight-bold); line-height: 1.2; margin-bottom: var(--glass-space-1);">{urgentCount}</div>
@@ -559,7 +566,9 @@ import { fixActionText } from '../lib/findingLabels';
   </section>
 
   <section class="glass-grid-2">
-    <BarChart title="Security score by Client" unit="/100" items={scoreChartItems} />
+    {#if !isSingleCompany}
+      <BarChart title="Security score by Client" unit="/100" items={scoreChartItems} />
+    {/if}
     <BarChart title="Open alerts by severity" items={alertChartItems} />
   </section>
 
@@ -600,6 +609,7 @@ import { fixActionText } from '../lib/findingLabels';
     </Card>
   </section>
 
+  {#if !isSingleCompany}
   <Card heading="Client risk heatmap">
     {#if effectiveClients.length === 0}
       <EmptyState title="No Clients yet" detail="Create your first Client from the Clients page." action={addClientAction} />
@@ -623,6 +633,7 @@ import { fixActionText } from '../lib/findingLabels';
       </div>
     {/if}
   </Card>
+  {/if}
 
   <section class="glass-grid-2">
     <Card heading="Top fleet posture risks">

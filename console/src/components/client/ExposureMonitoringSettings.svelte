@@ -412,7 +412,7 @@
 </script>
 
 <Card heading="External exposure monitoring">
-  <p class="card-desc">Monitor Client domains for certificate transparency subdomains, look-alike domains, DNS/email security, TLS configuration, and breach data from public sources. Domains must be verified via a DNS TXT record before any checks run.</p>
+  <p class="card-desc">Monitor Company domains for certificate transparency subdomains, look-alike domains, DNS/email security, TLS configuration, and breach data from public sources. Domains must be verified via a DNS TXT record before any checks run.</p>
 
   <!-- Domains Section -->
   <section class="settings-section">
@@ -438,7 +438,7 @@
       <Table
         columns={domainColumns}
         rows={domainRows as unknown as Record<string, string | number>[]}
-        caption="Monitored domains for this Client"
+        caption="Monitored domains for your Company"
       >
         {#snippet cell(row, key)}
           {#if key === 'domain'}
@@ -507,7 +507,7 @@
       <Table
         columns={connectorColumns}
         rows={connectorRows as unknown as Record<string, string | number>[]}
-        caption="Breach data connectors for this Client"
+        caption="Breach data connectors for your Company"
       >
         {#snippet cell(row, key)}
           {#if key === 'connector_type'}
@@ -543,7 +543,7 @@
       <Table
         columns={alertColumns}
         rows={alertRows as unknown as Record<string, string | number>[]}
-        caption="Exposure alerts for this Client"
+        caption="Exposure alerts for your Company"
       >
         {#snippet cell(row, key)}
           {#if key === 'severity'}

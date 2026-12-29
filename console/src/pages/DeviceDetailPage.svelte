@@ -285,7 +285,7 @@
     remoteSessionErr = '';
     remoteSessionNotice = '';
     if (!remoteRelayConfigured) {
-      remoteSessionErr = 'No remote desktop relay is configured for this Client. An Owner or MSP admin must configure the relay host and public key before starting a session.';
+      remoteSessionErr = 'No remote desktop relay is configured for your Company. An Owner or MSP admin must configure the relay host and public key before starting a session.';
       return;
     }
     startingRemoteSession = true;
@@ -1838,7 +1838,7 @@
     <h3>BitLocker drives</h3>
     <div class="meta-line">Turn BitLocker on or off per fixed drive. Turning BitLocker on saves the recovery key encrypted on the server first before encryption starts.</div>
     {#if !bitlockerControlEnabled}
-      <div class="glass-notice glass-notice--warning" style="margin-top: var(--glass-space-3)">BitLocker control is switched off for this Client. A Client owner can turn it on in Client features.</div>
+      <div class="glass-notice glass-notice--warning" style="margin-top: var(--glass-space-3)">BitLocker control is switched off for your Company. A Client owner can turn it on in Client features.</div>
     {/if}
     {#if bitlockerActionNotice}
       <div class="glass-notice" role="status" style="margin-top: var(--glass-space-3)">{bitlockerActionNotice}</div>
@@ -2278,13 +2278,13 @@
     <h3>Remote desktop</h3>
     {#if !remoteDesktopEnabled}
       <div class="glass-notice glass-notice--warning" style="margin-top: var(--glass-space-3)">
-        Remote desktop is switched off for this Client. A Client owner can turn it on in Client features.
+        Remote desktop is switched off for your Company. A Client owner can turn it on in Client features.
       </div>
     {:else if loadingRemoteRelay}
       <Skeleton lines={3} label="Checking remote desktop relay settings" />
     {:else if !remoteRelayConfigured}
       <div class="glass-notice glass-notice--warning" role="status" style="margin-top: var(--glass-space-3)">
-        No remote desktop relay is configured for this Client. An Owner or MSP admin must configure the self hosted RustDesk relay host and public key before a session can be started.
+        No remote desktop relay is configured for your Company. An Owner or MSP admin must configure the self hosted RustDesk relay host and public key before a session can be started.
       </div>
     {:else}
       <div class="meta-line">

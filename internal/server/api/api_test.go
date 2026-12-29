@@ -258,6 +258,7 @@ func TestMilestoneM1EndToEndRESTAPIv1Lifecycle(t *testing.T) {
 	srv, err := NewServer(Dependencies{
 		Version:         "0.1.0-m1",
 		CanonicalOrigin: rp.Origin,
+		InstallMode:     InstallModeProvider,
 		Store:           store,
 		SetupGate:       gate,
 		Auth:            authSvc,

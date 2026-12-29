@@ -149,8 +149,33 @@ func TestClientSitesCRUDDeviceAssignmentNonEmptyDeleteAndIsolation(t *testing.T)
 		t.Fatalf("renamed site mismatch: %+v", renamed)
 	}
 
-	// Deleting a non-empty site MUST fail with 409 Conflict.
-	if delBusy := doOwner(http.MethodDelete, "/api/v1/clients/"+clientA.ID+"/sites/"+hq.ID, nil); delBusy.Code != http.StatusConflict {
+	mintDeleteStepUp := func(siteID string) *auth.ActionStepUpProof {
+		t.Helper()
+		rec := doOwner(http.MethodPost, "/api/v1/auth/stepup/begin", map[string]any{
+			"action_type": StepUpActionSiteDelete,
+			"payload": map[string]any{
+				"client_id": clientA.ID,
+				"site_id":   siteID,
+			},
+		})
+		if rec.Code != http.StatusOK {
+			t.Fatalf("stepup/begin = %d: %s", rec.Code, rec.Body.String())
+		}
+		var out struct {
+			StepUpID  string `json:"stepup_id"`
+			Challenge string `json:"challenge"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatalf("decode stepup begin: %v", err)
+		}
+		return &auth.ActionStepUpProof{
+			StepUpID:  out.StepUpID,
+			Assertion: ownerKey.assert(t, out.Challenge, rp),
+		}
+	}
+
+	// Deleting a non-empty site MUST fail with 409 Conflict (after passkey step-up).
+	if delBusy := doOwner(http.MethodDelete, "/api/v1/clients/"+clientA.ID+"/sites/"+hq.ID, map[string]any{"stepup": mintDeleteStepUp(hq.ID)}); delBusy.Code != http.StatusConflict {
 		t.Fatalf("delete non-empty site = %d, want 409: %s", delBusy.Code, delBusy.Body.String())
 	}
 
@@ -159,7 +184,7 @@ func TestClientSitesCRUDDeviceAssignmentNonEmptyDeleteAndIsolation(t *testing.T)
 	if unassignRec.Code != http.StatusOK {
 		t.Fatalf("unassign site = %d: %s", unassignRec.Code, unassignRec.Body.String())
 	}
-	if delEmpty := doOwner(http.MethodDelete, "/api/v1/clients/"+clientA.ID+"/sites/"+hq.ID, nil); delEmpty.Code != http.StatusOK {
+	if delEmpty := doOwner(http.MethodDelete, "/api/v1/clients/"+clientA.ID+"/sites/"+hq.ID, map[string]any{"stepup": mintDeleteStepUp(hq.ID)}); delEmpty.Code != http.StatusOK {
 		t.Fatalf("delete empty site = %d: %s", delEmpty.Code, delEmpty.Body.String())
 	}
 
@@ -186,9 +211,13 @@ func TestPgStoreClientSitesRLSAndCompositeFK(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	defaultSiteA, err := s.CreateClientSite(asClient(bg, a.ID), a.ID, DefaultSiteName)
+	if err != nil {
+		t.Fatalf("CreateClientSite default A: %v", err)
+	}
 	devA, _ := newUUIDv4()
 	if err := s.DB.InTenants(bg, []string{a.ID}, false, func(tx pgx.Tx) error {
-		_, execErr := tx.Exec(bg, `INSERT INTO devices (id, tenant_id, hostname, status) VALUES ($1::uuid, $2::uuid, 'SITE-A-PC', 'active')`, devA, a.ID)
+		_, execErr := tx.Exec(bg, `INSERT INTO devices (id, tenant_id, site_id, hostname, status) VALUES ($1::uuid, $2::uuid, $3::uuid, 'SITE-A-PC', 'active')`, devA, a.ID, defaultSiteA.ID)
 		return execErr
 	}); err != nil {
 		t.Fatal(err)
@@ -231,8 +260,8 @@ func TestPgStoreClientSitesRLSAndCompositeFK(t *testing.T) {
 	if err := s.DeleteClientSite(asClient(bg, a.ID), a.ID, siteA.ID); !errors.Is(err, ErrSiteNotEmpty) {
 		t.Fatalf("DeleteClientSite while assigned = %v, want ErrSiteNotEmpty", err)
 	}
-	if _, err := s.AssignDeviceSite(asClient(bg, a.ID), a.ID, devA, ""); err != nil {
-		t.Fatalf("unassign site: %v", err)
+	if _, err := s.AssignDeviceSite(asClient(bg, a.ID), a.ID, devA, defaultSiteA.ID); err != nil {
+		t.Fatalf("reassign to default site: %v", err)
 	}
 	if err := s.DeleteClientSite(asClient(bg, b.ID), a.ID, siteA.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("Tenant B DeleteClientSite on Tenant A = %v, want ErrNotFound", err)

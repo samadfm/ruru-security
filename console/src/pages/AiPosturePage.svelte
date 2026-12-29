@@ -116,11 +116,11 @@
   }
 
   const summaryLine = $derived.by(() => {
-    if (loading) return 'Loading AI risks for this Client.';
+    if (loading) return 'Loading AI risks for your Company.';
     if (!controlsData || !postureData) return 'AI risk checks are not available.';
-    if (clientDevices.length === 0) return 'No computers in this Client.';
+    if (clientDevices.length === 0) return 'No computers in your Company.';
     if (clientStateCounts.fail > 0) {
-      return `${clientStateCounts.fail} ${clientStateCounts.fail === 1 ? 'control needs' : 'controls need'} attention for this Client.`;
+      return `${clientStateCounts.fail} ${clientStateCounts.fail === 1 ? 'control needs' : 'controls need'} attention for your Company.`;
     }
     if (clientStateCounts.notChecked > 0) {
       return `${clientStateCounts.pass} pass, ${clientStateCounts.notChecked} not checked.`;
@@ -181,12 +181,12 @@
 {:else if !selectedClient}
   <PageHeader title="AI posture" detail="Read only AI risk checks for the selected Client." {help} />
   <Card>
-    <EmptyState title="Choose a Client" detail="Select a Client from the sidebar to see AI risk checks for its computers." />
+    <EmptyState title="Choose a Company" detail="Select a Company from the sidebar to see AI risk checks for its computers." />
   </Card>
 {:else if clientDevices.length === 0}
   <PageHeader title="AI posture" detail="Read only AI risk checks for the selected Client." {help} />
   <Card>
-    <EmptyState title="No computers in this Client" detail="Add a computer to see its AI risk checks.">
+    <EmptyState title="No computers in your Company" detail="Add a computer to see its AI risk checks.">
       {#snippet action()}
         <Button>Add your first computer</Button>
       {/snippet}
@@ -197,7 +197,7 @@
   <Card>
     <p class="ai-summary">
       {summaryLine}
-      <InfoTip text="Pass means every computer in this Client passed the check. Fail means at least 1 computer failed. Not checked means the check is manual or has not reported yet." />
+      <InfoTip text="Pass means every computer in your Company passed the check. Fail means at least 1 computer failed. Not checked means the check is manual or has not reported yet." />
     </p>
     <p class="ai-source">
       Control codes refer to the MIT AI Risk Repository. Related reading:
@@ -210,7 +210,7 @@
           <Table
             columns={controlColumns}
             rows={rowsFor(group.controls)}
-            caption={`${group.name} AI risk controls for this Client`}
+            caption={`${group.name} AI risk controls for your Company`}
           >
             {#snippet cell(row, key)}
               {@const state = toClientState(row.state)}

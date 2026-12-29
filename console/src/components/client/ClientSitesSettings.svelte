@@ -130,7 +130,7 @@
 </script>
 
 <Card heading="Sites">
-  <p class="card-desc">Physical or logical locations for this Client. Devices are assigned to one site each. Used for filters and reporting.</p>
+  <p class="card-desc">Physical or logical locations for this company. Devices are assigned to one site each. Used for filters and reporting.</p>
 
   {#if notice}
     <div class="glass-notice glass-notice--success" role="status">{notice}</div>

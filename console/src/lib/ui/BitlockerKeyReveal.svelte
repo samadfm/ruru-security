@@ -86,7 +86,7 @@
 			// Step 1: Use WebAuthn PRF to derive the unwrapping key
 			const unwrappingKey = await deriveUnwrappingKey(assertion.credential_id, challenge);
 
-			// Step 2: Unwrap the Client's private key
+			// Step 2: Unwrap your Company's private key
 			const clientPrivateKey = await unwrapClientPrivateKey(wrappedClientPrivateKeyB64, unwrappingKey);
 
 			// Step 3: Derive shared secret using X25519 ECDH with server's ephemeral public key

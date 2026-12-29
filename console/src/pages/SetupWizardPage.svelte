@@ -8,10 +8,12 @@
   interface Props {
     serverAddresses: string[];
     detectedAgentAddresses?: string[];
+    installMode?: 'single_company' | 'provider';
     onFinish: () => Promise<void>;
   }
 
-  let { serverAddresses, detectedAgentAddresses = [], onFinish }: Props = $props();
+  let { serverAddresses, detectedAgentAddresses = [], installMode = 'single_company', onFinish }: Props = $props();
+  const isSingleCompany = $derived(installMode === 'single_company');
 
   function isLoopbackAddress(raw: string): boolean {
     const low = raw.trim().toLowerCase();
@@ -75,8 +77,8 @@
           owner_password: ownerPassword || undefined,
           challenge_id: begin.challenge_id,
           registration: reg,
-          first_client_name: firstClientName.trim(),
-          first_client_is_self: firstClientIsSelf,
+          first_client_name: isSingleCompany ? installationName.trim() : firstClientName.trim(),
+          first_client_is_self: isSingleCompany ? true : firstClientIsSelf,
           country: country.trim(),
           contact_email: ownerEmail.trim(),
         },
@@ -146,7 +148,7 @@
       />
       <Input
         id="wiz-install"
-        label="Installation name"
+        label={isSingleCompany ? 'Company name' : 'Installation name'}
         type="text"
         required
         bind:value={installationName}
@@ -197,13 +199,15 @@
         error={passwordErr}
         tip="At least 12 characters. Lets you sign in with password plus an authenticator app code if you are on another browser. Your passkey is still registered."
       />
-      <Input
-        id="wiz-client"
-        label="First Client (organisation) name"
-        type="text"
-        required
-        bind:value={firstClientName}
-      />
+      {#if !isSingleCompany}
+        <Input
+          id="wiz-client"
+          label="First Client (organisation) name"
+          type="text"
+          required
+          bind:value={firstClientName}
+        />
+      {/if}
       <Input
         id="wiz-country"
         label="Country"
@@ -220,20 +224,22 @@
         </div>
       {/if}
 
-      <div class="glass-notice wizard-notice">
-        <strong>What is a Self Client?</strong> Ruru groups devices by Client organisation. Keeping
-        the box below ticked creates your own organisation first so you can protect this Server PC
-        and your own office laptops immediately. You can add separate customer Clients later from
-        the Clients page.
-      </div>
+      {#if !isSingleCompany}
+        <div class="glass-notice wizard-notice">
+          <strong>What is a Self Client?</strong> Ruru groups devices by Client organisation. Keeping
+          the box below ticked creates your own organisation first so you can protect this Server PC
+          and your own office laptops immediately. You can add separate customer Clients later from
+          the Clients page.
+        </div>
 
-      <div class="wizard-action-row">
-        <Toggle
-          id="wiz-self-client"
-          label="Mark this first Client as my own organisation (Self Client)"
-          bind:checked={firstClientIsSelf}
-        />
-      </div>
+        <div class="wizard-action-row">
+          <Toggle
+            id="wiz-self-client"
+            label="Mark this first Client as my own organisation (Self Client)"
+            bind:checked={firstClientIsSelf}
+          />
+        </div>
+      {/if}
 
       {#if consoleBindMode === 'lan'}
         <div class="glass-notice glass-notice--warning wizard-notice" role="alert">

@@ -22,7 +22,7 @@ assert.match(panel, /Report cadence/);
 assert.match(panel, /Day of month/);
 assert.match(panel, /Detail level/);
 assert.match(panel, /Recipients/);
-assert.match(panel, /Use Client branding/);
+assert.match(panel, /Use Company branding/);
 
 // 2. Panel has proper form bindings
 assert.match(panel, /bind:checked=\{settings\.enabled\}/);

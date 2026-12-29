@@ -1,8 +1,11 @@
 # Ruru
 
-**Open source, self hosted endpoint defense and remote management for small businesses and IT providers. Built in the open, built with humans in charge.**
+**Open source, self hosted endpoint defense and remote management for one company at a time. Ruru is not an MSP tool. Built in the open, built with humans in charge.**
 
 Status: early development, not ready for production use. Nothing here is a promise of protection yet. Read the stage table below for what works today and what is still being built.
+
+**What Ruru is.** Ruru is an endpoint protection and device management tool for a single company. You install it for your own company, add your Sites (for example Office or Warehouse), organise computers into Groups, and manage your Devices. Every Site starts with a Default Site that you can rename. It is not a tool for managing many customer companies. The multi company provider features (MSP overview, white label, Home edition) are paused in this version and kept for a future hosted edition.
+
 
 ## Why Ruru exists
 
@@ -12,7 +15,7 @@ Small businesses and the IT providers who look after them are targeted by the sa
 
 Mission: make strong endpoint security and device management free to inspect, easy to run and fair to pay for. Protection itself is never paywalled.
 
-Vision: a trusted open platform where a 5 person business and a 500 customer IT provider both get the same honest security baseline, with clear On and Off controls, per customer settings, and plain language alerts.
+Vision: a trusted open platform where a 5 person business and a 500 person company both get the same honest security baseline, with clear On and Off controls, per Site and per Group settings, and plain language alerts.
 
 ## Who builds it
 
@@ -64,7 +67,7 @@ Ruru does not have its own antivirus engine. On Windows, Ruru manages Microsoft 
 
 1. **Community** — Free, AGPL v3, self hosted. Full protection feature set: Microsoft Defender management, EDR alerts, USB control, web filtering (malware and phishing), host firewall, Windows Update patching, security score, inventory, audit log, MFA with passkeys, OIDC single sign on.
 2. **Business** — Paid per device per month. Adds SAML and SCIM, advanced reports and compliance packs, longer data retention, high availability server option, priority support with response time commitments.
-3. **Provider** — Paid per device per month with volume tiers. Multi tenant console for many client companies, white label branding and reports, client billing exports.
+3. **Provider (planned, not in this version)** — Paid per device per month with volume tiers. Multi company console, white label branding and client billing exports. These features are paused in this version and kept for a future hosted edition.
 4. **Ruru Cloud** — Planned hosted edition managed by the Ruru team. Not yet available.
 
 Protection itself is never paywalled. A free user is never less safe because they did not pay.
@@ -96,7 +99,7 @@ Protection itself is never paywalled. A free user is never less safe because the
    The script copies binaries, initializes PostgreSQL, creates the Windows service, configures firewall rules, and trusts the local Console CA in the system root store so Chrome, Edge, and Firefox trust `https://localhost:9443` without warnings.
 
 4. Open the local console address printed by the installer (for example `https://localhost:9443`). Complete the setup wizard: create the owner account with a passkey, name the installation, create the first Client.
-5. In the console, open the Client, choose Add devices, create an install command for Windows, and run it on a test device as Administrator.
+5. In the console, open your Company, choose Add devices, create an install command for Windows, and run it on a test device as Administrator.
 
 ## Screenshots
 
@@ -148,7 +151,7 @@ Placeholders for launch:
 | Actions | Signed remote commands: scan, isolate, kill, quarantine, unblock USB, collect diagnostics | Released to Phase 3 |
 | Team | Admin roles (Owner, MSP Admin, Client Admin, Analyst, Viewer), MFA, SSO, two person approval | Released |
 | Activity | Immutable audit log with before/after diff for policy and role changes | Released |
-| Reports | Monthly PDF per Client for MSPs; security score trends, patch compliance, alert summary | Phase 3 |
+| Reports | Monthly PDF per Company and Site; security score trends, patch compliance, alert summary | Phase 3 |
 | Vault | Ruru zero-knowledge password manager module with hardened defaults, encrypted backups, audit integration | Phase 5 |
 
 ### What Ruru does not do

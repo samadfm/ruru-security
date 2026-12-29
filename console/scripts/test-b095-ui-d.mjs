@@ -113,7 +113,7 @@ assert.match(clientDetailPage, /saveCreateTemplate/);
 assert.match(clientDetailPage, /ruruApi\.createPolicyTemplate/);
 
 // 16. Honest empty state when no policy assigned
-assert.match(clientDetailPage, /No policy assigned to this Client/);
+assert.match(clientDetailPage, /No policy assigned to your Company/);
 assert.match(clientDetailPage, /default Recommended template/);
 
 // 17. InfoTip tooltips on settings

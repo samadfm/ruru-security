@@ -230,7 +230,7 @@
 
 <Card heading="Add computers in 3 steps">
   <ol style="margin: 0; padding-left: var(--glass-space-5); line-height: 1.8;">
-    <li>Choose the Client whose PCs you want to add.</li>
+    <li>Choose your Company whose PCs you want to add.</li>
     <li>Choose Windows or Linux and set how many computers can use the installer.</li>
     <li>Click Prepare Windows installer or Create Linux install command.</li>
     <li>Run the installer on each computer as administrator.</li>
@@ -261,8 +261,8 @@
     <div class="glass-form-grid">
       <div class="glass-field">
         <span class="glass-field__label">
-          <label for="inst-client">Target Client</label>
-          <InfoTip text="The computers using this installer or command will be enrolled under this Client." />
+          <label for="inst-client">Target Company</label>
+          <InfoTip text="The computers using this installer or command will be enrolled under your Company." />
         </span>
         <select
           id="inst-client"
@@ -426,7 +426,7 @@
   {#if loadingTokens}
     <Skeleton lines={6} label="Loading enrollment tokens" />
   {:else if tokens.length === 0}
-    <div class="glass-text-secondary">No enrollment tokens generated for this Client yet.</div>
+    <div class="glass-text-secondary">No enrollment tokens generated for your Company yet.</div>
   {:else}
     <Table
       columns={[

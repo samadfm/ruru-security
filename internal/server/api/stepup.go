@@ -73,6 +73,7 @@ const (
 	StepUpActionEmailConnectorCreate = "email.connector.create"
 	StepUpActionEmailConnectorUpdate = "email.connector.update"
 	StepUpActionEmailConnectorDelete = "email.connector.delete"
+	StepUpActionSiteDelete           = "site.delete"
 	StepUpActionEmailConnectorTest   = "email.connector.test"
 	// Vault browser extension deployment
 	StepUpActionVaultExtension = "settings.vault_extension"
@@ -141,6 +142,11 @@ type stepUpRemoteRelayUpdateV1 struct {
 	ClientID             string `json:"client_id"`
 	RelayHost            string `json:"relay_host"`
 	RelayPublicKeySHA256 string `json:"relay_public_key_sha256"`
+}
+
+type stepUpSiteDeleteV1 struct {
+	ClientID string `json:"client_id"`
+	SiteID   string `json:"site_id"`
 }
 
 // stepUpRootRegisterV1 binds the passkey approval to the exact key being pinned as a root.
@@ -1366,6 +1372,17 @@ func buildServerStepUpTarget(actionType string, rawPayload json.RawMessage) (any
 			return nil, auth.ErrStepUpMismatch
 		}
 		return stepUpEmailConnectorDeleteV1{TenantID: tid, ConnectorID: connID}, nil
+	case StepUpActionSiteDelete:
+		var p stepUpSiteDeleteV1
+		if err := decodeStrictRaw(rawPayload, &p); err != nil {
+			return nil, auth.ErrStepUpMismatch
+		}
+		cid := strings.TrimSpace(p.ClientID)
+		sid := strings.TrimSpace(p.SiteID)
+		if cid == "" || !isUUIDLiteral(cid) || sid == "" || !isUUIDLiteral(sid) {
+			return nil, auth.ErrStepUpMismatch
+		}
+		return stepUpSiteDeleteV1{ClientID: cid, SiteID: sid}, nil
 	case StepUpActionEmailConnectorTest:
 		var p stepUpEmailConnectorTestV1
 		if err := decodeStrictRaw(rawPayload, &p); err != nil {

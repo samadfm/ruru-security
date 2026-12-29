@@ -4,11 +4,14 @@ package api
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/ruru-security/ruru/internal/approval"
 	"github.com/ruru-security/ruru/internal/server/auth"
 )
 
@@ -19,44 +22,67 @@ import (
 func TestSiteAuditEvents(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.UTC)
+	rp := approval.RelyingParty{ID: "localhost", Origin: "https://localhost:9443"}
+	authStore := auth.NewMemStore()
+	authSvc, err := auth.NewService(auth.Config{
+		RP:              rp,
+		Store:           authStore,
+		Now:             func() time.Time { return now },
+		BreachedChecker: auth.NewDefaultBreachedChecker(),
+	})
+	if err != nil {
+		t.Fatalf("auth.NewService: %v", err)
+	}
 	store := NewMemStore()
-	srv := &Server{deps: Dependencies{Store: store}}
+	srv, err := NewServer(Dependencies{
+		CanonicalOrigin: rp.Origin,
+		AllowedOrigins:  []string{rp.Origin},
+		Now:             func() time.Time { return now },
+		Store:           store,
+		Auth:            authSvc,
+	})
+	if err != nil {
+		t.Fatalf("NewServer: %v", err)
+	}
+
+	ownerKey := newAPITestKey(t, "site-audit-owner")
+	regID, regCh, err := authSvc.BeginPasskeyRegistration(ctx, "audit-admin@ruru.local", "127.0.0.1:4200")
+	if err != nil {
+		t.Fatalf("BeginPasskeyRegistration: %v", err)
+	}
+	admin, _, err := authSvc.CreateOwner(ctx, regID, "audit-admin@ruru.local", "Audit Owner", "OwnerStrongPass!1234",
+		ownerKey.register(t, base64.RawURLEncoding.EncodeToString(regCh), rp))
+	if err != nil {
+		t.Fatalf("CreateOwner: %v", err)
+	}
+	cookieTok, sess, err := authSvc.RotateSession(ctx, admin.ID, "", "", "127.0.0.1:4200", false)
+	if err != nil {
+		t.Fatalf("RotateSession: %v", err)
+	}
+	csrfTok := auth.CSRFTokenForSession(sess)
 
 	clientID := "11111111-2222-4333-8444-555555555555"
 	if _, err := store.CreateClient(ctx, Client{ID: clientID, Name: "Audit Client"}); err != nil {
 		t.Fatalf("create client: %v", err)
 	}
 
-	admin := &auth.Admin{
-		ID:        "site-audit-admin-1",
-		Email:     "audit-admin@ruru.local",
-		Role:      auth.RoleMSPAdmin,
-		TenantIDs: []string{clientID},
-	}
-	ctx = auth.WithPrincipal(ctx, &auth.Session{}, admin)
-
-	serve := func(method, path string, body any, pathValues map[string]string) *httptest.ResponseRecorder {
+	serve := func(method, path string, body any) *httptest.ResponseRecorder {
 		var buf bytes.Buffer
 		if body != nil {
 			_ = json.NewEncoder(&buf).Encode(body)
 		}
 		r := httptest.NewRequest(method, path, &buf)
-		r = r.WithContext(ctx)
-		for k, v := range pathValues {
-			r.SetPathValue(k, v)
-		}
+		r.AddCookie(auth.BuildSessionCookie(cookieTok))
+		r.Header.Set("Origin", rp.Origin)
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		r.Header.Set(auth.RequestHeaderName, auth.RequestHeaderValue)
+		r.Header.Set(auth.CSRFHeaderName, csrfTok)
 		if body != nil {
 			r.Header.Set("Content-Type", "application/json")
 		}
 		rec := httptest.NewRecorder()
-		switch method {
-		case http.MethodPost:
-			srv.handleCreateClientSite(rec, r)
-		case http.MethodPatch:
-			srv.handleRenameClientSite(rec, r)
-		case http.MethodDelete:
-			srv.handleDeleteClientSite(rec, r)
-		}
+		srv.Handler().ServeHTTP(rec, r)
 		return rec
 	}
 
@@ -64,7 +90,7 @@ func TestSiteAuditEvents(t *testing.T) {
 	// create writes site.created with admin id, client id and site id
 	rec := serve(http.MethodPost, "/api/v1/clients/"+clientID+"/sites", map[string]any{
 		"name": "Auckland HQ",
-	}, map[string]string{"clientID": clientID})
+	})
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create site = %d, want 201: %s", rec.Code, rec.Body.String())
 	}
@@ -82,13 +108,30 @@ func TestSiteAuditEvents(t *testing.T) {
 	// update writes site.updated
 	rec = serve(http.MethodPatch, "/api/v1/clients/"+clientID+"/sites/"+siteID, map[string]any{
 		"name": "Auckland Main Office",
-	}, map[string]string{"clientID": clientID, "siteID": siteID})
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("rename site = %d, want 200: %s", rec.Code, rec.Body.String())
 	}
 
-	// delete writes site.deleted
-	rec = serve(http.MethodDelete, "/api/v1/clients/"+clientID+"/sites/"+siteID, nil, map[string]string{"clientID": clientID, "siteID": siteID})
+	// delete writes site.deleted (with passkey step-up)
+	suRec := serve(http.MethodPost, "/api/v1/auth/stepup/begin", map[string]any{
+		"action_type": StepUpActionSiteDelete,
+		"payload":     map[string]any{"client_id": clientID, "site_id": siteID},
+	})
+	if suRec.Code != http.StatusOK {
+		t.Fatalf("stepup/begin = %d: %s", suRec.Code, suRec.Body.String())
+	}
+	var suOut struct {
+		StepUpID  string `json:"stepup_id"`
+		Challenge string `json:"challenge"`
+	}
+	_ = json.Unmarshal(suRec.Body.Bytes(), &suOut)
+	rec = serve(http.MethodDelete, "/api/v1/clients/"+clientID+"/sites/"+siteID, map[string]any{
+		"stepup": &auth.ActionStepUpProof{
+			StepUpID:  suOut.StepUpID,
+			Assertion: ownerKey.assert(t, suOut.Challenge, rp),
+		},
+	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("delete site = %d, want 200: %s", rec.Code, rec.Body.String())
 	}

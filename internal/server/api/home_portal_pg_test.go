@@ -51,6 +51,7 @@ func TestPgHomePortalDeviceActionsTenantIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 	srv, err := NewServer(Dependencies{
+		InstallMode:     InstallModeProvider,
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
 		Store:           pg,

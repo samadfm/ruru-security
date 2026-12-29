@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 <script lang="ts">
-  import { ruruApi, type ApiClient } from '../lib/api';
+  import { ruruApi, type ApiClient, type AuthMeResponse } from '../lib/api';
   import DataState from '../lib/DataState.svelte';
+  import ClientSitesSettings from '../components/client/ClientSitesSettings.svelte';
   import { Badge, Button, Card, EmptyState, InfoTip, Input, Modal, PageHeader, Table, InstallerGenerateModal } from '../lib/ui';
   import help from '../lib/help/clients';
 
@@ -9,12 +10,16 @@
     clients: ApiClient[];
     loading?: boolean;
     error?: string;
+    installMode?: 'single_company' | 'provider';
+    currentAdmin?: AuthMeResponse['admin'] | null;
     onOpenClient: (clientId: string) => void;
     onAddDevices: (clientId: string) => void;
     onClientCreated: () => Promise<void>;
   }
 
-  let { clients, loading = false, error = '', onOpenClient, onAddDevices, onClientCreated }: Props = $props();
+  let { clients, loading = false, error = '', installMode = 'single_company', currentAdmin = null, onOpenClient, onAddDevices, onClientCreated }: Props = $props();
+  const isSingleCompany = $derived(installMode === 'single_company');
+  const primaryCompany = $derived(clients[0] ?? null);
 
   let query = $state('');
   let installerModalOpen = $state(false);
@@ -114,6 +119,30 @@
   );
 </script>
 
+{#if isSingleCompany}
+  <PageHeader title="Sites" detail="Manage sites for your company and organise computers by location.">
+    {#snippet actions()}
+      {#if primaryCompany}
+        <div class="glass-action-row">
+          <Button onclick={() => onAddDevices(primaryCompany.id)}>Add devices</Button>
+          <Button variant="secondary" onclick={() => onOpenClient(primaryCompany.id)}>Site settings</Button>
+        </div>
+      {/if}
+    {/snippet}
+  </PageHeader>
+
+  {#if primaryCompany}
+    <ClientSitesSettings
+      clientId={primaryCompany.id}
+      currentAdmin={currentAdmin}
+      onSaved={onClientCreated}
+    />
+  {:else if error}
+    <DataState state="error" title="Could not load company" detail={error} />
+  {:else}
+    <EmptyState title="No company found" detail="Complete setup to create your company and Default Site." />
+  {/if}
+{:else}
 <PageHeader title="Managed clients" detail="Manage organisations and add their computers." {help}>
   {#snippet actions()}
     <div class="glass-action-row">
@@ -132,14 +161,14 @@
       <Input
         id="cli-name"
         label="Company name"
-        tip="Registered or trading name of the Client organisation."
+        tip="Registered or trading name of your Company organisation."
         required
         bind:value={newName}
       />
       <Input
         id="cli-contact-person"
         label="Contact person"
-        tip="Primary person at this Client organisation for reports, approvals, and general security updates."
+        tip="Primary person at your Company organisation for reports, approvals, and general security updates."
         required
         bind:value={newContactPerson}
       />
@@ -147,7 +176,7 @@
         id="cli-contact-email"
         label="Contact email"
         type="email"
-        tip="Primary email address for this Client contact person and regular health reports."
+        tip="Primary email address for your Company contact person and regular health reports."
         required
         bind:value={newContactEmail}
       />
@@ -163,21 +192,21 @@
           <Input
             id="cli-country"
             label="Country"
-            tip="Country or 2 letter country code where this Client operates, such as New Zealand or NZ."
+            tip="Country or 2 letter country code where your Company operates, such as New Zealand or NZ."
             bind:value={newCountry}
           />
           <Input
             id="cli-support-email"
             label="Support email"
             type="email"
-            tip="IT helpdesk or support email address that staff at this Client contact when they need help."
+            tip="IT helpdesk or support email address that staff at your Company contact when they need help."
             bind:value={newSupportEmail}
           />
           <Input
             id="cli-alert-email"
             label="Alert email"
             type="email"
-            tip="Email address where urgent security alerts for this Client should be routed. Leave blank to use the contact email."
+            tip="Email address where urgent security alerts for your Company should be routed. Leave blank to use the contact email."
             bind:value={newAlertEmail}
           />
         </div>
@@ -185,7 +214,7 @@
           <label class="glass-checkbox-label">
             <input type="checkbox" bind:checked={newIsSelf} />
             <span>My own organisation (Self Client)</span>
-            <InfoTip text="Mark this Client as your own company or internal MSP computers." />
+            <InfoTip text="Mark your Company as your own company or internal MSP computers." />
           </label>
         </div>
       </div>
@@ -269,6 +298,7 @@
     clientName={installerClientName}
     onclose={() => { installerModalOpen = false; }}
   />
+{/if}
 {/if}
 
 <style>

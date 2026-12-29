@@ -270,6 +270,7 @@ type Dependencies struct {
 	AllowedOrigins           []string                                           // Exact configured origins accepted by Origin/CSRF checks (B-012)
 	TrustedProxies           []netip.Prefix                                     // Optional trusted reverse proxy CIDRs for X-Forwarded-For (RURU_TRUSTED_PROXIES)
 	ConsoleMode              string                                             // "localhost" or "lan" (B-012)
+	InstallMode              string                                             // "single_company" (default) or "provider" (ADR-048)
 	ConsoleRPID              string                                             // Primary WebAuthn RP ID (hostname/FQDN in LAN mode, localhost in localhost mode)
 	ConsoleCASHA256          string                                             // SHA-256 fingerprint of ruru-console-ca.crt for LAN trust verification
 	ConsoleCADER             []byte                                             // Public DER bytes of ruru-console-ca.crt ONLY (never private key, never agent CA)
@@ -352,6 +353,11 @@ func NewServer(deps Dependencies) (*Server, error) {
 	if deps.Store == nil || deps.Auth == nil {
 		return nil, errors.New("api: Store and Auth service are required")
 	}
+	installMode, err := ParseInstallMode(deps.InstallMode)
+	if err != nil {
+		return nil, fmt.Errorf("api: %w", err)
+	}
+	deps.InstallMode = installMode
 	if deps.Version == "" {
 		deps.Version = "0.1.0-dev"
 	}
@@ -615,16 +621,16 @@ func (s *Server) registerRoutes() {
 	// GET /c/{shortName}/oidc/callback handles OIDC callback for Client SSO.
 	s.registerPreAuth(http.MethodGet, "/c/{shortName}/oidc/callback", http.HandlerFunc(s.handleClientOIDCCallback))
 
-	// 2a. Home customer portal sign-in routes (pre-auth, no session required).
+	// 2a. Home customer portal sign-in routes (pre-auth, no session required; provider mode only).
 	// GET /h/{shortName} returns the Home customer info for the Home customer portal.
-	s.registerPreAuth(http.MethodGet, "/h/{shortName}", http.HandlerFunc(s.handleHomeCustomerPortalSignIn))
+	s.registerPreAuth(http.MethodGet, "/h/{shortName}", s.withProviderOnly(http.HandlerFunc(s.handleHomeCustomerPortalSignIn)))
 
-	// 2b. Home customer sign-up routes (pre-auth, rate limited, email verified).
+	// 2b. Home customer sign-up routes (pre-auth, rate limited, email verified; provider mode only).
 	// POST /api/v1/home/signup/begin starts the sign-up process with rate limiting.
 	// Public Home sign up is gated behind the home_signup feature flag (off by default).
-	s.registerPreAuth(http.MethodPost, "/api/v1/home/signup/begin", s.withFeatureFlag(FeatureFlagHomeSignup)(http.HandlerFunc(s.handleHomeSignupBegin)))
+	s.registerPreAuth(http.MethodPost, "/api/v1/home/signup/begin", s.withProviderOnly(s.withFeatureFlag(FeatureFlagHomeSignup)(http.HandlerFunc(s.handleHomeSignupBegin))))
 	// POST /api/v1/home/signup/verify verifies the email and creates the Home customer.
-	s.registerPreAuth(http.MethodPost, "/api/v1/home/signup/verify", s.withFeatureFlag(FeatureFlagHomeSignup)(http.HandlerFunc(s.handleHomeSignupVerify)))
+	s.registerPreAuth(http.MethodPost, "/api/v1/home/signup/verify", s.withProviderOnly(s.withFeatureFlag(FeatureFlagHomeSignup)(http.HandlerFunc(s.handleHomeSignupVerify))))
 
 	// 3. Authentication & invite acceptance routes (pre-auth allowlist + authenticated session routes).
 	s.registerPreAuth(http.MethodPost, "/api/v1/auth/login/begin", http.HandlerFunc(s.handleLoginBegin))
@@ -672,73 +678,73 @@ func (s *Server) registerRoutes() {
 	s.registerAuthed(http.MethodGet, "/api/v1/health", withSession, http.HandlerFunc(s.handleFleetHealth))
 	s.registerAuthed(http.MethodGet, "/api/v1/health/exemptions", withSession, http.HandlerFunc(s.handleListFleetHealthExemptions))
 	s.registerAuthed(http.MethodGet, "/api/v1/usb/exceptions", withSession, http.HandlerFunc(s.handleListFleetUSBExceptions))
-	s.registerAuthed(http.MethodGet, "/api/v1/dashboards/installation", withSession, withMSP(http.HandlerFunc(s.handleInstallationDashboard)))
+	s.registerAuthed(http.MethodGet, "/api/v1/dashboards/installation", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleInstallationDashboard))))
 	s.registerAuthed(http.MethodGet, "/api/v1/dashboards/trends", withSession, http.HandlerFunc(s.handleDashboardTrends))
 	s.registerAuthed(http.MethodGet, "/api/v1/patches", withSession, http.HandlerFunc(s.handleFleetPatches))
 	s.registerAuthed(http.MethodGet, "/api/v1/detections", withSession, http.HandlerFunc(s.handleFleetDetections))
 	s.registerAuthed(http.MethodGet, "/api/v1/audit", withSession, http.HandlerFunc(s.handleListAudit))
 	s.registerAuthed(http.MethodGet, "/api/v1/clients", withSession, http.HandlerFunc(s.handleListClients))
-	s.registerAuthed(http.MethodPost, "/api/v1/clients", withSession, withMSP(http.HandlerFunc(s.handleCreateClient)))
-	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/msp-notes", withSession, withMSP(http.HandlerFunc(s.handleGetClientMSPNotes)))
-	s.registerAuthed(http.MethodPut, "/api/v1/clients/{clientID}/msp-notes", withSession, withMSP(http.HandlerFunc(s.handleSaveClientMSPNotes)))
+	s.registerAuthed(http.MethodPost, "/api/v1/clients", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleCreateClient))))
+	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/msp-notes", withSession, withMSP(s.withProviderOnly(http.HandlerFunc(s.handleGetClientMSPNotes))))
+	s.registerAuthed(http.MethodPut, "/api/v1/clients/{clientID}/msp-notes", withSession, withMSP(s.withProviderOnly(http.HandlerFunc(s.handleSaveClientMSPNotes))))
 
 	// Support bundle download (installation-scoped, Owner only).
 	s.registerAuthed(http.MethodGet, "/api/v1/support-bundle", withSession, withMSP(http.HandlerFunc(s.handleDownloadSupportBundle)))
 
-	// White label branding (MSP-scoped, Owner/MSP Admin only).
-	s.registerAuthed(http.MethodGet, "/api/v1/branding/msp", withSession, withMSP(http.HandlerFunc(s.handleGetMSPBranding)))
-	s.registerAuthed(http.MethodPut, "/api/v1/branding/msp", withSession, withMSP(http.HandlerFunc(s.handleSaveMSPBranding)))
-	s.registerAuthed(http.MethodPost, "/api/v1/branding/msp/logo", withSession, withMSP(http.HandlerFunc(s.handleUploadMSPLogo)))
-	s.registerAuthed(http.MethodDelete, "/api/v1/branding/msp/logo", withSession, withMSP(http.HandlerFunc(s.handleDeleteMSPLogo)))
+	// White label branding (MSP-scoped, Owner/MSP Admin only; provider mode only).
+	s.registerAuthed(http.MethodGet, "/api/v1/branding/msp", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleGetMSPBranding))))
+	s.registerAuthed(http.MethodPut, "/api/v1/branding/msp", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleSaveMSPBranding))))
+	s.registerAuthed(http.MethodPost, "/api/v1/branding/msp/logo", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleUploadMSPLogo))))
+	s.registerAuthed(http.MethodDelete, "/api/v1/branding/msp/logo", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleDeleteMSPLogo))))
 	// Logo serving endpoints (public within tenant scope, no step-up needed for display)
-	s.registerAuthed(http.MethodGet, "/api/v1/branding/msp/logo", withSession, withMSP(http.HandlerFunc(s.handleGetMSPLogo)))
+	s.registerAuthed(http.MethodGet, "/api/v1/branding/msp/logo", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleGetMSPLogo))))
 	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/branding/logo", withSession, withClient(http.HandlerFunc(s.handleGetClientLogo)))
 
-	// B-062 Home customers (installation-scoped, MSP admin only).
-	s.registerAuthed(http.MethodGet, "/api/v1/home/customers", withSession, withMSP(http.HandlerFunc(s.handleListHomeCustomers)))
-	s.registerAuthed(http.MethodGet, "/api/v1/home/customers/{customerID}", withSession, withMSP(http.HandlerFunc(s.handleGetHomeCustomer)))
-	s.registerAuthed(http.MethodPatch, "/api/v1/home/customers/{customerID}", withSession, withMSP(http.HandlerFunc(s.handleUpdateHomeCustomer)))
-	s.registerAuthed(http.MethodPost, "/api/v1/home/customers", withSession, withMSP(http.HandlerFunc(s.handleCreateHomeCustomer)))
+	// B-062 Home customers (installation-scoped, MSP admin only; provider mode only).
+	s.registerAuthed(http.MethodGet, "/api/v1/home/customers", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleListHomeCustomers))))
+	s.registerAuthed(http.MethodGet, "/api/v1/home/customers/{customerID}", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleGetHomeCustomer))))
+	s.registerAuthed(http.MethodPatch, "/api/v1/home/customers/{customerID}", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleUpdateHomeCustomer))))
+	s.registerAuthed(http.MethodPost, "/api/v1/home/customers", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleCreateHomeCustomer))))
 
-	// B-062 Home customer authentication (Critical #1 fix).
+	// B-062 Home customer authentication (Critical #1 fix; provider mode only).
 	// Pre-auth routes for Home customer login (password + passkey/TOTP).
-	s.registerPreAuth(http.MethodPost, "/api/v1/home/auth/login/begin", http.HandlerFunc(s.handleHomeCustomerLoginBegin))
-	s.registerPreAuth(http.MethodPost, "/api/v1/home/auth/login/complete", http.HandlerFunc(s.handleHomeCustomerLoginComplete))
-	s.registerPreAuth(http.MethodPost, "/api/v1/home/auth/login/password-totp", http.HandlerFunc(s.handleHomeCustomerPasswordTOTPLogin))
-	// Home customer session routes (require Home customer session).
+	s.registerPreAuth(http.MethodPost, "/api/v1/home/auth/login/begin", s.withProviderOnly(http.HandlerFunc(s.handleHomeCustomerLoginBegin)))
+	s.registerPreAuth(http.MethodPost, "/api/v1/home/auth/login/complete", s.withProviderOnly(http.HandlerFunc(s.handleHomeCustomerLoginComplete)))
+	s.registerPreAuth(http.MethodPost, "/api/v1/home/auth/login/password-totp", s.withProviderOnly(http.HandlerFunc(s.handleHomeCustomerPasswordTOTPLogin)))
+	// Home customer session routes (require Home customer session; provider mode only).
 	withHomeSession := auth.RequireHomeCustomerSession(s.deps.Auth, s.effectiveAllowedOrigins())
-	s.registerAuthed(http.MethodPost, "/api/v1/home/auth/logout", withHomeSession, http.HandlerFunc(s.handleHomeCustomerLogout))
-	s.registerAuthed(http.MethodGet, "/api/v1/home/auth/me", withHomeSession, http.HandlerFunc(s.handleHomeCustomerMe))
-	// Home customer portal data APIs (protected by Home customer session).
-	s.registerAuthed(http.MethodGet, "/api/v1/home/portal/customer", withHomeSession, http.HandlerFunc(s.handleHomePortalGetCustomer))
-	s.registerAuthed(http.MethodGet, "/api/v1/home/portal/devices", withHomeSession, http.HandlerFunc(s.handleHomePortalListDevices))
+	s.registerAuthed(http.MethodPost, "/api/v1/home/auth/logout", withHomeSession, s.withProviderOnly(http.HandlerFunc(s.handleHomeCustomerLogout)))
+	s.registerAuthed(http.MethodGet, "/api/v1/home/auth/me", withHomeSession, s.withProviderOnly(http.HandlerFunc(s.handleHomeCustomerMe)))
+	// Home customer portal data APIs (protected by Home customer session; provider mode only).
+	s.registerAuthed(http.MethodGet, "/api/v1/home/portal/customer", withHomeSession, s.withProviderOnly(http.HandlerFunc(s.handleHomePortalGetCustomer)))
+	s.registerAuthed(http.MethodGet, "/api/v1/home/portal/devices", withHomeSession, s.withProviderOnly(http.HandlerFunc(s.handleHomePortalListDevices)))
 	// Home customer portal device actions (self service for residential families).
 	// Each creates a signed command (B-017 pattern) for a device owned by the
 	// signed-in Home customer, with passkey step-up and per-tenant rate limiting.
-	s.registerAuthed(http.MethodPost, "/api/v1/home/portal/stepup/begin", withHomeSession, s.withHomePortalRateLimit(http.HandlerFunc(s.handleHomePortalStepUpBegin)))
-	s.registerAuthed(http.MethodPost, "/api/v1/home/portal/devices/{deviceID}/update-windows", withHomeSession, s.withHomePortalRateLimit(http.HandlerFunc(s.handleHomePortalUpdateWindows)))
-	s.registerAuthed(http.MethodPost, "/api/v1/home/portal/devices/{deviceID}/remove-app", withHomeSession, s.withHomePortalRateLimit(http.HandlerFunc(s.handleHomePortalRemoveApp)))
+	s.registerAuthed(http.MethodPost, "/api/v1/home/portal/stepup/begin", withHomeSession, s.withProviderOnly(s.withHomePortalRateLimit(http.HandlerFunc(s.handleHomePortalStepUpBegin))))
+	s.registerAuthed(http.MethodPost, "/api/v1/home/portal/devices/{deviceID}/update-windows", withHomeSession, s.withProviderOnly(s.withHomePortalRateLimit(http.HandlerFunc(s.handleHomePortalUpdateWindows))))
+	s.registerAuthed(http.MethodPost, "/api/v1/home/portal/devices/{deviceID}/remove-app", withHomeSession, s.withProviderOnly(s.withHomePortalRateLimit(http.HandlerFunc(s.handleHomePortalRemoveApp))))
 
-	// Home sign-up with password (pre-auth, rate limited; OIDC providers moved behind MSP admin login).
+	// Home sign-up with password (pre-auth, rate limited; OIDC providers moved behind MSP admin login; provider mode only).
 	// GET /api/v1/home/signup/oidc/providers requires an authenticated MSP admin session and home_signup enabled.
-	s.registerAuthed(http.MethodGet, "/api/v1/home/signup/oidc/providers", withSession, withMSP(s.withFeatureFlag(FeatureFlagHomeSignup)(http.HandlerFunc(s.handleGetHomeSignupOIDCProviders))))
+	s.registerAuthed(http.MethodGet, "/api/v1/home/signup/oidc/providers", withSession, s.withProviderOnly(withMSP(s.withFeatureFlag(FeatureFlagHomeSignup)(http.HandlerFunc(s.handleGetHomeSignupOIDCProviders)))))
 	// POST /api/v1/home/signup/passkey/begin starts passkey registration for Home sign-up.
-	s.registerPreAuth(http.MethodPost, "/api/v1/home/signup/passkey/begin", s.withFeatureFlag(FeatureFlagHomeSignup)(http.HandlerFunc(s.handleHomeSignupPasskeyBegin)))
+	s.registerPreAuth(http.MethodPost, "/api/v1/home/signup/passkey/begin", s.withProviderOnly(s.withFeatureFlag(FeatureFlagHomeSignup)(http.HandlerFunc(s.handleHomeSignupPasskeyBegin))))
 	// POST /api/v1/home/signup/totp/begin starts TOTP setup for Home sign-up.
-	s.registerPreAuth(http.MethodPost, "/api/v1/home/signup/totp/begin", s.withFeatureFlag(FeatureFlagHomeSignup)(http.HandlerFunc(s.handleHomeSignupTOTPBegin)))
+	s.registerPreAuth(http.MethodPost, "/api/v1/home/signup/totp/begin", s.withProviderOnly(s.withFeatureFlag(FeatureFlagHomeSignup)(http.HandlerFunc(s.handleHomeSignupTOTPBegin))))
 	// POST /api/v1/home/signup/password creates a Home customer with email+password+passkey/TOTP.
-	s.registerPreAuth(http.MethodPost, "/api/v1/home/signup/password", s.withFeatureFlag(FeatureFlagHomeSignup)(http.HandlerFunc(s.handleHomeSignupWithPassword)))
+	s.registerPreAuth(http.MethodPost, "/api/v1/home/signup/password", s.withProviderOnly(s.withFeatureFlag(FeatureFlagHomeSignup)(http.HandlerFunc(s.handleHomeSignupWithPassword))))
 
 	// Consent records (Client-scoped, Owner/Admin).
 	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/consent", withSession, withClient(http.HandlerFunc(s.handleListConsentRecords)))
 	s.registerAuthed(http.MethodPost, "/api/v1/clients/{clientID}/consent", withSession, withClient(http.HandlerFunc(s.handleCreateConsentRecord)))
 
-	// Kids profiles (Client-scoped, Owner/Admin).
-	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/kids-profiles", withSession, withClient(http.HandlerFunc(s.handleListKidsProfiles)))
-	s.registerAuthed(http.MethodPost, "/api/v1/clients/{clientID}/kids-profiles", withSession, withClient(http.HandlerFunc(s.handleCreateKidsProfile)))
-	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/kids-profiles/{profileID}", withSession, withClient(http.HandlerFunc(s.handleGetKidsProfile)))
-	s.registerAuthed(http.MethodPatch, "/api/v1/clients/{clientID}/kids-profiles/{profileID}", withSession, withClient(http.HandlerFunc(s.handleUpdateKidsProfile)))
-	s.registerAuthed(http.MethodDelete, "/api/v1/clients/{clientID}/kids-profiles/{profileID}", withSession, withClient(http.HandlerFunc(s.handleDeleteKidsProfile)))
+	// Kids profiles (Client-scoped, Owner/Admin; provider mode only).
+	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/kids-profiles", withSession, withClient(s.withProviderOnly(http.HandlerFunc(s.handleListKidsProfiles))))
+	s.registerAuthed(http.MethodPost, "/api/v1/clients/{clientID}/kids-profiles", withSession, withClient(s.withProviderOnly(http.HandlerFunc(s.handleCreateKidsProfile))))
+	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/kids-profiles/{profileID}", withSession, withClient(s.withProviderOnly(http.HandlerFunc(s.handleGetKidsProfile))))
+	s.registerAuthed(http.MethodPatch, "/api/v1/clients/{clientID}/kids-profiles/{profileID}", withSession, withClient(s.withProviderOnly(http.HandlerFunc(s.handleUpdateKidsProfile))))
+	s.registerAuthed(http.MethodDelete, "/api/v1/clients/{clientID}/kids-profiles/{profileID}", withSession, withClient(s.withProviderOnly(http.HandlerFunc(s.handleDeleteKidsProfile))))
 
 	// Data export requests (Client-scoped, Owner/Admin).
 	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/data-export", withSession, withClient(http.HandlerFunc(s.handleListDataExportRequests)))
@@ -884,10 +890,10 @@ func (s *Server) registerRoutes() {
 	// Generate interim report on demand (rate limited, Owner/MSP Admin only)
 	s.registerAuthed(http.MethodPost, "/api/v1/clients/{clientID}/reports/monthly/generate", withSession, withClient(http.HandlerFunc(s.handleGenerateMonthlyInterimReport)))
 
-	// Usage export (Client-scoped read, MSP-scoped write/export)
+	// Usage export (Client-scoped read, MSP-scoped write/export; provider mode only for MSP export/compute)
 	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/usage", withSession, withClient(http.HandlerFunc(s.handleListUsageExports)))
-	s.registerAuthed(http.MethodPost, "/api/v1/clients/{clientID}/usage/compute", withSession, withMSP(http.HandlerFunc(s.handleComputeUsageExport)))
-	s.registerAuthed(http.MethodGet, "/api/v1/usage/export", withSession, withMSP(http.HandlerFunc(s.handleExportUsageCSV)))
+	s.registerAuthed(http.MethodPost, "/api/v1/clients/{clientID}/usage/compute", withSession, withMSP(s.withProviderOnly(http.HandlerFunc(s.handleComputeUsageExport))))
+	s.registerAuthed(http.MethodGet, "/api/v1/usage/export", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleExportUsageCSV))))
 
 	s.registerAuthed(http.MethodPost, "/api/v1/clients/{clientID}/tokens", withSession, withClient(http.HandlerFunc(s.handleCreateToken)))
 	s.registerAuthed(http.MethodPost, "/api/v1/clients/{clientID}/tokens/{tokenID}/revoke", withSession, withClient(http.HandlerFunc(s.handleRevokeToken)))
@@ -1111,6 +1117,7 @@ func (s *Server) handleSetupStatus(w http.ResponseWriter, r *http.Request) {
 		"canonical_origin":         s.deps.CanonicalOrigin,
 		"allowed_origins":          s.deps.AllowedOrigins,
 		"console_mode":             s.deps.ConsoleMode,
+		"install_mode":             s.InstallMode(),
 		"console_rp_id":            s.deps.ConsoleRPID,
 		"console_ca_sha256":        s.deps.ConsoleCASHA256,
 		"smtp_configured":          s.isSMTPConfigured(r.Context()),
@@ -1182,6 +1189,7 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 	var createdOwner *auth.Admin
 	var recoveryCodes []string
 	var firstClient Client
+	var defaultSite *ClientSite
 
 	err := s.deps.SetupGate.Complete(r.Context(), r.RemoteAddr, code, func(ctx context.Context) error {
 		owner, codes, err := s.deps.Auth.CreateOwner(ctx, body.ChallengeID, body.OwnerEmail, body.OwnerName, body.OwnerPassword, body.Registration)
@@ -1195,6 +1203,13 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		if clientName == "" {
 			clientName = strings.TrimSpace(body.InstallationName)
 		}
+		if clientName == "" {
+			clientName = "Default Company"
+		}
+		isSelf := body.FirstClientSelf
+		if s.InstallMode() == InstallModeSingleCompany {
+			isSelf = true
+		}
 		contact := strings.TrimSpace(body.ContactEmail)
 		if contact == "" {
 			contact = owner.Email
@@ -1207,12 +1222,19 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 			Name:           clientName,
 			Country:        strings.TrimSpace(body.Country),
 			ContactEmail:   contact,
-			IsSelf:         body.FirstClientSelf,
+			IsSelf:         isSelf,
 			Plan:           "Community",
 			DefaultModules: DefaultRecommendedModules(),
 		})
 		if err != nil {
 			return err
+		}
+		if s.InstallMode() == InstallModeSingleCompany {
+			site, err := s.deps.Store.CreateClientSite(ownerCtx, c.ID, DefaultSiteName)
+			if err != nil {
+				return err
+			}
+			defaultSite = &site
 		}
 		createdOwner = owner
 		recoveryCodes = codes
@@ -1231,12 +1253,17 @@ func (s *Server) handleSetupComplete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusCreated, map[string]any{
+	resp := map[string]any{
 		"setup_done":     true,
 		"owner":          createdOwner,
 		"recovery_codes": recoveryCodes,
 		"first_client":   firstClient,
-	})
+		"company":        firstClient,
+	}
+	if defaultSite != nil {
+		resp["default_site"] = defaultSite
+	}
+	writeJSON(w, http.StatusCreated, resp)
 }
 
 // handleClientPortalSignIn returns the Client name and OIDC providers for the
@@ -2957,10 +2984,11 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	sess, adm, _ := auth.PrincipalFromContext(r.Context())
 	writeJSON(w, http.StatusOK, map[string]any{
-		"admin":      adm,
-		"session_id": sess.ID,
-		"expires_at": sess.ExpiresAt,
-		"csrf_token": auth.CSRFTokenForSession(sess),
+		"admin":        adm,
+		"session_id":   sess.ID,
+		"expires_at":   sess.ExpiresAt,
+		"csrf_token":   auth.CSRFTokenForSession(sess),
+		"install_mode": s.InstallMode(),
 	})
 }
 
@@ -3702,6 +3730,7 @@ func (s *Server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 	}
 	var body struct {
 		Label           string                  `json:"label"`
+		SiteID          string                  `json:"site_id,omitempty"`
 		MaxUses         int                     `json:"max_uses"`
 		TTLHours        int                     `json:"ttl_hours"`
 		RequireApproval bool                    `json:"require_approval"`
@@ -3711,15 +3740,29 @@ func (s *Server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "invalid token request")
 		return
 	}
+	siteID := strings.TrimSpace(body.SiteID)
 	target := canonicalTokenTarget(r.PathValue("clientID"), body.Label, body.MaxUses, body.TTLHours, body.RequireApproval, nil)
 	if !s.requireActionStepUp(w, r, StepUpActionTokenCreate, target, body.StepUp) {
 		return
 	}
 	// Execute strictly from the verified canonical target struct.
 	ttl := time.Duration(target.TTLHours) * time.Hour
-	plain, tok, err := s.deps.Store.CreateToken(r.Context(), target.ClientID, target.Label, target.MaxUses, ttl, target.RequireApproval)
+	var (
+		plain string
+		tok   EnrollmentToken
+		err   error
+	)
+	if siteID != "" {
+		if sts, ok := s.deps.Store.(SiteTokenStore); ok {
+			plain, tok, err = sts.CreateTokenWithSite(r.Context(), target.ClientID, target.Label, siteID, target.MaxUses, ttl, target.RequireApproval)
+		} else {
+			plain, tok, err = s.deps.Store.CreateToken(r.Context(), target.ClientID, target.Label, target.MaxUses, ttl, target.RequireApproval)
+		}
+	} else {
+		plain, tok, err = s.deps.Store.CreateToken(r.Context(), target.ClientID, target.Label, target.MaxUses, ttl, target.RequireApproval)
+	}
 	if err != nil {
-		writeError(w, http.StatusNotFound, "client not found")
+		writeError(w, http.StatusNotFound, "client or site not found")
 		return
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{

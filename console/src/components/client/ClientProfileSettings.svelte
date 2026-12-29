@@ -11,11 +11,13 @@
   interface Props {
     client: ApiClient;
     currentAdmin: AuthMeResponse['admin'] | null;
+    installMode?: 'single_company' | 'provider';
     onSaved: () => Promise<void>;
     clientEmailSettings?: ApiClientEmailSettings;
   }
 
-  let { client, currentAdmin, onSaved }: Props = $props();
+  let { client, currentAdmin, installMode = 'single_company', onSaved }: Props = $props();
+  const isSingleCompany = $derived(installMode === 'single_company');
 
   const canManage = $derived(
     currentAdmin?.role === 'owner' || currentAdmin?.role === 'msp_admin'
@@ -245,7 +247,7 @@
     err = '';
 
     // Load branding
-    if (client.is_self) {
+    if (client.is_self && !isSingleCompany) {
       loadMSPBranding();
     }
     loadClientBranding();
@@ -435,13 +437,13 @@
 </script>
 
 <Card heading="Client details">
-  <p class="card-desc">Trading and legal identity for this Client. Used in reports, the agent tray, and the install wizard.</p>
+  <p class="card-desc">Trading and legal identity for your Company. Used in reports, the agent tray, and the install wizard.</p>
   <form onsubmit={handleSave}>
     <div class="glass-form">
       <Input
         id="profile-name"
         label="Company name"
-        tip="Registered or trading name of this Client organisation."
+        tip="Registered or trading name of your Company organisation."
         required
         bind:value={editName}
         disabled={!canManage || saving}
@@ -458,7 +460,7 @@
       <Input
         id="profile-country"
         label="Country"
-        tip="Country or 2 letter country code where this Client operates, such as NZ."
+        tip="Country or 2 letter country code where your Company operates, such as NZ."
         bind:value={editCountry}
         disabled={!canManage || saving}
         maxlength={64}
@@ -475,7 +477,7 @@
       <Input
         id="profile-industry"
         label="Industry"
-        tip="Industry sector for this Client, for example Construction or Health care."
+        tip="Industry sector for your Company, for example Construction or Health care."
         bind:value={editIndustry}
         disabled={!canManage || saving}
         maxlength={128}
@@ -492,7 +494,7 @@
       <Input
         id="profile-address"
         label="Address"
-        tip="Physical or postal address for this Client."
+        tip="Physical or postal address for your Company."
         bind:value={editAddress}
         disabled={!canManage || saving}
         maxlength={500}
@@ -501,7 +503,7 @@
         id="profile-phone"
         label="Phone"
         type="tel"
-        tip="Main phone number for this Client organisation."
+        tip="Main phone number for your Company organisation."
         bind:value={editPhone}
         disabled={!canManage || saving}
         maxlength={40}
@@ -518,7 +520,7 @@
         id="profile-support-email"
         label="Support email"
         type="email"
-        tip="Email address for support enquiries from this Client."
+        tip="Email address for support enquiries from your Company."
         bind:value={editSupportEmail}
         disabled={!canManage || saving}
         maxlength={254}
@@ -527,7 +529,7 @@
         id="profile-alert-email"
         label="Alert email"
         type="email"
-        tip="Email address for urgent alerts for this Client."
+        tip="Email address for urgent alerts for your Company."
         bind:value={editAlertEmail}
         disabled={!canManage || saving}
         maxlength={254}
@@ -548,11 +550,11 @@
 </Card>
 
 <Card heading="Contacts">
-  <p class="card-desc">People at this Client who receive reports, approvals, and urgent alerts. The primary contact is required.</p>
+  <p class="card-desc">People at your Company who receive reports, approvals, and urgent alerts. The primary contact is required.</p>
   <form onsubmit={handleSave}>
     <div class="form-section">
       <h4>Primary contact</h4>
-      <p class="muted mb-8">Main point of contact for this Client. Receives health reports and approval requests.</p>
+      <p class="muted mb-8">Main point of contact for your Company. Receives health reports and approval requests.</p>
       <div class="glass-form">
         <Input
           id="contact-primary-name"
@@ -690,13 +692,13 @@
 </Card>
 
 <Card heading="Service">
-  <p class="card-desc">Plan, limits and tags for this Client.</p>
+  <p class="card-desc">Plan, limits and tags for your Company.</p>
   <form onsubmit={handleSave}>
     <div class="glass-form">
       <Input
         id="service-plan"
         label="Plan"
-        tip="Service plan name for this Client, for example Community, Professional, or Enterprise."
+        tip="Service plan name for your Company, for example Community, Professional, or Enterprise."
         bind:value={editPlan}
         disabled={!canManage || saving}
         maxlength={64}
@@ -713,7 +715,7 @@
         id="service-device-limit"
         label="Device limit"
         type="number"
-        tip="Maximum devices allowed for this Client. Zero means no limit. Enrolment past the limit goes to Pending approval."
+        tip="Maximum devices allowed for your Company. Zero means no limit. Enrolment past the limit goes to Pending approval."
         bind:value={editDeviceLimit}
         disabled={!canManage || saving}
       />
@@ -749,7 +751,7 @@
   {/if}
 </Card>
 
-{#if client.is_self}
+{#if client.is_self && !isSingleCompany}
   <Card heading="MSP branding">
     <p class="card-desc">Your company identity shown in the console, emails, reports, and the desktop app.</p>
     {#if mspBranding}
@@ -812,13 +814,13 @@
   </Card>
 {/if}
 
-<!-- Client branding (shown for all Clients, used in reports) -->
-<Card heading="Client branding">
-  <p class="card-desc">Client logo shown in reports generated for this Client.</p>
+<!-- Company / Client branding (shown in reports) -->
+<Card heading={isSingleCompany ? 'Company branding' : 'Client branding'}>
+  <p class="card-desc">{isSingleCompany ? 'Company logo shown in generated reports.' : 'Client logo shown in reports generated for the Client.'}</p>
   {#if clientBranding}
     <div class="branding-preview">
       {#if clientBranding.has_logo}
-        <img src="/api/v1/clients/{client.id}/branding/logo" alt="Client logo" class="branding-logo" />
+        <img src="/api/v1/clients/{client.id}/branding/logo" alt={isSingleCompany ? 'Company logo' : 'Client logo'} class="branding-logo" />
       {:else}
         <div class="branding-logo-placeholder">No logo</div>
       {/if}
@@ -838,13 +840,13 @@
       {/if}
     </div>
   {:else}
-    <div class="glass-notice glass-notice--warning">Could not load client branding.</div>
+    <div class="glass-notice glass-notice--warning">{isSingleCompany ? 'Could not load company branding.' : 'Could not load client branding.'}</div>
   {/if}
 </Card>
 
-{#if canManage}
+{#if canManage && !isSingleCompany}
   <Card heading="MSP notes">
-    <p class="card-desc">Internal notes for MSP staff. Not visible to the Client.</p>
+    <p class="card-desc">Internal notes for MSP staff. Not visible to your Company.</p>
     <Button type="button" variant="secondary" onclick={() => { showMSPNotes = !showMSPNotes; if (showMSPNotes && !mspNotes) loadMSPNotes(); }}>
       {showMSPNotes ? 'Hide MSP notes' : 'Show MSP notes'}
     </Button>
@@ -852,7 +854,7 @@
       <Textarea
         id="msp-notes"
         bind:value={mspNotes}
-        placeholder="Internal notes for this Client..."
+        placeholder="Internal notes for your Company..."
         rows={6}
         maxlength={10000}
       />

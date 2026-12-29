@@ -138,7 +138,7 @@
   }
 </script>
 
-<Card heading="Installed software" subheading="Programs reported by devices in this Client.">
+<Card heading="Installed software" subheading="Programs reported by devices in your Company.">
   <p class="card-desc">
     Select Uninstall next to a program. Ruru asks for your passkey and sends a signed command to the
     device.
@@ -167,7 +167,7 @@
         { key: 'action', label: 'Actions', sortable: false },
       ]}
       rows={rows}
-      caption="Installed software across devices in this Client with an uninstall action for each program"
+      caption="Installed software across devices in your Company with an uninstall action for each program"
     >
       {#snippet cell(row, key)}
         {#if key === 'device'}

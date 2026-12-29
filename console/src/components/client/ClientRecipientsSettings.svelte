@@ -214,7 +214,7 @@
 </script>
 
 <Card heading="Alerts and reports">
-  <p class="card-desc">People who receive alerts and scheduled reports for this Client. Each recipient chooses which alert categories and report types they want, and the minimum severity for alerts.</p>
+  <p class="card-desc">People who receive alerts and scheduled reports for your Company. Each recipient chooses which alert categories and report types they want, and the minimum severity for alerts.</p>
 
   {#if notice}
     <div class="glass-notice glass-notice--success" role="status">{notice}</div>
@@ -404,7 +404,7 @@
   {/if}
 
   <Modal open={!!deletingId} title="Remove recipient" onclose={() => { deletingId = null; deleteErr = ''; }}>
-    <p>Remove this recipient? They will no longer receive alerts or reports for this Client.</p>
+    <p>Remove this recipient? They will no longer receive alerts or reports for your Company.</p>
     {#if deleteErr}
       <div class="glass-notice glass-notice--warning" role="alert">{deleteErr}</div>
     {/if}

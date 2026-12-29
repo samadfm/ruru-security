@@ -70,7 +70,7 @@
 <Card>
   <h2>Remote desktop relay</h2>
   <p class="meta-line">
-    Configure your self hosted RustDesk OSS relay server (hbbs and hbbr) for this Client. Changing the relay requires Owner or MSP admin access and passkey confirmation. See docs/REMOTE_RELAY.md on the server for Windows service and Linux systemd setup steps.
+    Configure your self hosted RustDesk OSS relay server (hbbs and hbbr) for your Company. Changing the relay requires Owner or MSP admin access and passkey confirmation. See docs/REMOTE_RELAY.md on the server for Windows service and Linux systemd setup steps.
   </p>
 
   {#if loading}
@@ -88,7 +88,7 @@
 
     {#if !settings?.configured}
       <div class="glass-notice glass-notice--warning" role="status" style="margin-top: var(--glass-space-3)">
-        No remote desktop relay is configured for this Client yet. Remote sessions cannot be started until an Owner or MSP admin sets the relay host and public key.
+        No remote desktop relay is configured for your Company yet. Remote sessions cannot be started until an Owner or MSP admin sets the relay host and public key.
       </div>
     {/if}
 

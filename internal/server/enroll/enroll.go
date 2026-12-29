@@ -36,6 +36,7 @@ var (
 type TokenGrant struct {
 	TenantID        string
 	GroupID         string // optional
+	SiteID          string // optional; empty attaches to Default Site
 	RequireApproval bool
 }
 
@@ -60,6 +61,7 @@ type DeviceStatusStore interface {
 type NewDevice struct {
 	TenantID  string
 	GroupID   string
+	SiteID    string // optional; empty attaches to Default Site
 	DeviceID  string
 	Status    string // "pending" or "active"
 	Serial    string
@@ -124,7 +126,7 @@ func (e *Enroller) Enroll(ctx context.Context, req Request) (*Result, error) {
 		status = "pending"
 	}
 	newDev := NewDevice{
-		TenantID: grant.TenantID, GroupID: grant.GroupID, DeviceID: deviceID, Status: status,
+		TenantID: grant.TenantID, GroupID: grant.GroupID, SiteID: grant.SiteID, DeviceID: deviceID, Status: status,
 		Serial: cert.SerialNumber.Text(16), NotBefore: cert.NotBefore, NotAfter: cert.NotAfter,
 		Hostname: req.Hostname,
 	}

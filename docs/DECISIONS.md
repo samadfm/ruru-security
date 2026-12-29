@@ -416,3 +416,15 @@ Decision (NZD per month plus GST unless stated): Starter 1 to 5 computers NZD 20
 Rules: basic protection stays free and unlimited in the open source edition; paid plans add hosting, backups, insurer and compliance reports, the evidence PDF and later email security. Budget NZD 80 to 120 a month of hosting after 10 paying customers for off site backups and a second server.
 
 - ADR-048 (2026-12-15, Sam): feature freeze lifted, no feature is removed, security and accuracy come before speed, design doc APPROVED before feature code (docs/design/DESIGN-FIRST-TEMPLATE.md), ADR-038 is superseded by the own zero knowledge vault. Cloud: 1 isolated instance per customer including Home, elastic, master control plane (B-087, B-090).
+
+## ADR-048: Single company mode first, Sites instead of Clients, provider mode hidden
+Date: 2026-12-29. Status: Accepted (product owner, after Gemini hostile review round 5).
+1. Launch 0.1 targets small and medium businesses. One company installs Ruru and gets every feature. Clients become Sites inside one Company. Wording: Company, Sites, Groups, Devices.
+2. Database stays as it is: tenant_id and FORCE ROW LEVEL SECURITY remain. A single company install has exactly 1 tenant. No multi tenant code is deleted.
+3. install_mode is single_company (default) or provider. It is read from startup configuration, not a runtime database toggle, and is written to the audit log at boot. In single_company mode provider only write routes return 403 on the server, not just hidden in the console.
+4. Policy order: Installation defaults, Company, Site, Group, Device, with locked floors. The per Client work becomes per Site work.
+5. Signed commands stay bound to tenant and device and gain an optional site scope. Site scoped roles use a nullable site_scope list.
+6. CI runs the isolation tests in both modes.
+7. The development install is reseeded and one test laptop is re enrolled instead of merging old Clients. Rehearse on a disposable database first.
+8. Order: install_mode gate, default Company and Site at first run, console wording cleanup, per Site policy, real BitLocker and uninstall check, Site scoped role check, dual mode CI. Each step ends with a real laptop test. Keep the change small and surgical, do not delay the real laptop tests.
+

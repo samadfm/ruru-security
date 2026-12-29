@@ -12,8 +12,8 @@
   let { clientId, clientName, currentAdmin }: Props = $props();
 
   const roleCatalog = [
-    { id: 'client_admin', label: 'Client admin', desc: 'Manages devices, policies, and users for this Client.' },
-    { id: 'viewer', label: 'Viewer', desc: 'Can view devices, policies, and reports for this Client.' },
+    { id: 'client_admin', label: 'Client admin', desc: 'Manages devices, policies, and users for your Company.' },
+    { id: 'viewer', label: 'Viewer', desc: 'Can view devices, policies, and reports for your Company.' },
   ];
 
   let admins = $state<ApiTeamAdmin[]>([]);
@@ -85,7 +85,7 @@
       admins = [...(res.users ?? [])].sort((a, b) => a.email.localeCompare(b.email));
       invites = [...(res.invites ?? [])].sort((a, b) => a.email.localeCompare(b.email));
     } catch (err) {
-      errMsg = err instanceof Error ? err.message : 'Unable to load users for this Client.';
+      errMsg = err instanceof Error ? err.message : 'Unable to load users for your Company.';
     } finally {
       loading = false;
     }
@@ -230,7 +230,7 @@
   });
 </script>
 
-<PageHeader title="Users and sign in" detail={`Add people who can sign in to ${clientName}. They only see this Client and can be turned off at any time.`}>
+<PageHeader title="Users and sign in" detail={`Add people who can sign in to ${clientName}. They only see your Company and can be turned off at any time.`}>
   {#snippet actions()}
     <div class="glass-action-row">
       <Button variant="secondary" loading={loading} onclick={() => void loadUsers()}>Refresh</Button>
@@ -250,7 +250,7 @@
 
 <Card heading="Users">
   {#if loading && admins.length === 0}
-    <Skeleton lines={5} label="Loading Client users" />
+    <Skeleton lines={5} label="Loading Company users" />
   {:else if admins.length === 0}
     <EmptyState
       title="No users yet"
@@ -266,7 +266,7 @@
         { key: 'actions', label: 'Actions' },
       ]}
       {rows}
-      caption="Client users with name, email, role, console access, and actions"
+      caption="Company users with name, email, role, console access, and actions"
     >
       {#snippet cell(row, col)}
         {#if col === 'name'}
@@ -320,7 +320,7 @@
         role: roleLabel(inv.role),
         expires: inv.expires_at,
       }))}
-      caption="Pending invitations for this Client with email, role, and expiry"
+      caption="Pending invitations for your Company with email, role, and expiry"
     >
       {#snippet cell(row, col)}
         {#if col === 'email'}
@@ -337,7 +337,7 @@
 
 <Modal open={showAddUser} title="Add user" onclose={closeAddUser}>
   <form onsubmit={handleAddUser} style="display: flex; flex-direction: column; gap: var(--glass-space-4);">
-    <p class="glass-text-secondary">Create a sign in for {clientName}. They can only see this Client.</p>
+    <p class="glass-text-secondary">Create a sign in for {clientName}. They can only see your Company.</p>
     {#if addErr}
       <div class="glass-notice glass-notice--warning" role="alert">{addErr}</div>
     {/if}

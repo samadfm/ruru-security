@@ -2169,6 +2169,14 @@ func isUUIDLiteral(s string) bool {
 }
 
 func (s *PgStore) CreateToken(ctx context.Context, tenantID, label string, maxUses int, ttl time.Duration, requireApproval bool) (string, EnrollmentToken, error) {
+	return s.CreateTokenWithSite(ctx, tenantID, label, "", maxUses, ttl, requireApproval)
+}
+
+func (s *PgStore) CreateTokenWithSite(ctx context.Context, tenantID, label, siteID string, maxUses int, ttl time.Duration, requireApproval bool) (string, EnrollmentToken, error) {
+	trimmedSite := strings.TrimSpace(siteID)
+	if trimmedSite != "" && !isUUIDLiteral(trimmedSite) {
+		return "", EnrollmentToken{}, ErrNotFound
+	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
 		return "", EnrollmentToken{}, err
@@ -2182,13 +2190,26 @@ func (s *PgStore) CreateToken(ctx context.Context, tenantID, label string, maxUs
 	}
 	now := s.now().UTC()
 	h := serverenroll.HashToken(plain)
-	tok := EnrollmentToken{TenantID: tenantID, Label: clip(strings.TrimSpace(label), 128), TokenHash: h, MaxUses: maxUses,
+	tok := EnrollmentToken{TenantID: tenantID, SiteID: trimmedSite, Label: clip(strings.TrimSpace(label), 128), TokenHash: h, MaxUses: maxUses,
 		RequireApproval: requireApproval, ExpiresAt: now.Add(ttl), CreatedAt: now}
+	var siteArg any
+	if trimmedSite != "" {
+		siteArg = trimmedSite
+	}
 	err := s.in(ctx, tenantID, func(tx pgx.Tx) error {
-		return tx.QueryRow(ctx, `INSERT INTO enrollment_tokens (tenant_id, token_hash, expires_at, max_uses, require_approval, label, created_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id::text`, tenantID, h[:], tok.ExpiresAt, maxUses, requireApproval, tok.Label, now).Scan(&tok.ID)
+		if trimmedSite != "" {
+			var foundSite string
+			if err := tx.QueryRow(ctx, `SELECT id::text FROM client_sites WHERE tenant_id = $1::uuid AND id = $2::uuid`, tenantID, trimmedSite).Scan(&foundSite); err != nil {
+				return ErrNotFound
+			}
+		}
+		return tx.QueryRow(ctx, `INSERT INTO enrollment_tokens (tenant_id, site_id, token_hash, expires_at, max_uses, require_approval, label, created_at)
+			VALUES ($1, $2::uuid, $3, $4, $5, $6, $7, $8) RETURNING id::text`, tenantID, siteArg, h[:], tok.ExpiresAt, maxUses, requireApproval, tok.Label, now).Scan(&tok.ID)
 	})
 	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return "", EnrollmentToken{}, ErrNotFound
+		}
 		return "", EnrollmentToken{}, mapFK(err)
 	}
 	tok.fillComputed()
@@ -2201,8 +2222,9 @@ func (s *PgStore) ConsumeToken(ctx context.Context, h [32]byte, at time.Time) (s
 	found := false
 	err := s.DB.InInstallation(ctx, false, false, func(tx pgx.Tx) error {
 		var group *string
-		err := tx.QueryRow(ctx, `SELECT tenant_id::text, group_id::text, require_approval FROM ruru_consume_enrollment_token($1, $2)`, h[:], at).
-			Scan(&g.TenantID, &group, &g.RequireApproval)
+		var site *string
+		err := tx.QueryRow(ctx, `SELECT tenant_id::text, group_id::text, site_id::text, require_approval FROM ruru_consume_enrollment_token($1, $2)`, h[:], at).
+			Scan(&g.TenantID, &group, &site, &g.RequireApproval)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -2211,6 +2233,9 @@ func (s *PgStore) ConsumeToken(ctx context.Context, h [32]byte, at time.Time) (s
 		}
 		if group != nil {
 			g.GroupID = *group
+		}
+		if site != nil {
+			g.SiteID = *site
 		}
 		found = true
 		return nil
@@ -2279,9 +2304,32 @@ func (s *PgStore) CreateDeviceWithStatus(ctx context.Context, d serverenroll.New
 		if d.GroupID != "" {
 			group = d.GroupID
 		}
+		// Resolve non-null site_id: prefer token's target site if valid in this tenant,
+		// otherwise attach to (or create) "Default Site".
+		resolvedSiteID := ""
+		if trimmedSite := strings.TrimSpace(d.SiteID); trimmedSite != "" && isUUIDLiteral(trimmedSite) {
+			var foundSite string
+			if err := tx.QueryRow(ctx, `SELECT id::text FROM client_sites WHERE tenant_id = $1::uuid AND id = $2::uuid`, d.TenantID, trimmedSite).Scan(&foundSite); err == nil {
+				resolvedSiteID = foundSite
+			}
+		}
+		if resolvedSiteID == "" {
+			err := tx.QueryRow(ctx, `SELECT id::text FROM client_sites WHERE tenant_id = $1::uuid AND lower(btrim(name)) = lower($2) LIMIT 1`, d.TenantID, DefaultSiteName).Scan(&resolvedSiteID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				newSiteID, idErr := newUUIDv4()
+				if idErr != nil {
+					return idErr
+				}
+				if err := tx.QueryRow(ctx, `INSERT INTO client_sites (id, tenant_id, name) VALUES ($1::uuid, $2::uuid, $3) RETURNING id::text`, newSiteID, d.TenantID, DefaultSiteName).Scan(&resolvedSiteID); err != nil {
+					return err
+				}
+			} else if err != nil {
+				return err
+			}
+		}
 		now := s.now().UTC()
-		if _, err := tx.Exec(ctx, `INSERT INTO devices (id, tenant_id, group_id, status, hostname, modules, cert_serial, cert_not_after, enrolled_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`, d.DeviceID, d.TenantID, group, status, clip(d.Hostname, 255), mods, d.Serial, d.NotAfter, now); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO devices (id, tenant_id, group_id, site_id, status, hostname, modules, cert_serial, cert_not_after, enrolled_at)
+			VALUES ($1, $2, $3, $4::uuid, $5, $6, $7, $8, $9, $10)`, d.DeviceID, d.TenantID, group, resolvedSiteID, status, clip(d.Hostname, 255), mods, d.Serial, d.NotAfter, now); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO device_certs (serial, tenant_id, device_id, not_before, not_after) VALUES ($1, $2, $3, $4, $5)`,

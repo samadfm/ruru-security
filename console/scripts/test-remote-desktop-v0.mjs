@@ -20,8 +20,8 @@ assert.match(apiSrc, /endRemoteSession:/);
 assert.doesNotMatch(apiSrc, /one_time_password:\s*payload\.one_time_password/);
 
 // 2. DeviceDetailPage checks remoteDesktopEnabled and remoteRelayConfigured with honest text.
-assert.match(pageSrc, /Remote desktop is switched off for this Client/);
-assert.match(pageSrc, /No remote desktop relay is configured for this Client/);
+assert.match(pageSrc, /Remote desktop is switched off for your Company/);
+assert.match(pageSrc, /No remote desktop relay is configured for your Company/);
 assert.match(pageSrc, /Start remote session/);
 assert.match(pageSrc, /Remote ID to type in viewer/);
 assert.match(pageSrc, /End session/);

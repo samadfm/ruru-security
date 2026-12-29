@@ -389,6 +389,7 @@ func NewRuntime(cfg Config) (*Runtime, error) {
 		AllowedOrigins:         allowedOrigins,
 		TrustedProxies:         cfg.TrustedProxies,
 		ConsoleMode:            cfg.EffectiveConsoleMode(),
+		InstallMode:            cfg.InstallMode,
 		ConsoleRPID:            primaryRP.ID,
 		ConsoleCASHA256:        consoleCAFingerprint,
 		ConsoleCADER:           consoleCADER,
@@ -462,6 +463,20 @@ func NewRuntime(cfg Config) (*Runtime, error) {
 	if err != nil {
 		cleanupOnErr()
 		return nil, fmt.Errorf("init REST API v1: %w", err)
+	}
+
+	// ADR-048: record the immutable startup install_mode in the audit log at server boot.
+	if err := apiStore.AppendAudit(context.Background(), serverapi.AuditEntry{
+		Actor:  "system:server",
+		Action: "server.boot",
+		Target: "install_mode",
+		Details: map[string]string{
+			"install_mode": apiSrv.InstallMode(),
+			"version":      Version,
+		},
+		At: time.Now().UTC(),
+	}); err != nil {
+		slog.Warn("failed to record server.boot audit entry", "install_mode", apiSrv.InstallMode(), "error", err)
 	}
 
 	// Seed built-in policy templates for existing tenants (T-107)

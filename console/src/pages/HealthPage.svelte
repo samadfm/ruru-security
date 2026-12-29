@@ -207,7 +207,7 @@
         seen[d.tenant_id] = true;
         out.push({
           id: d.tenant_id,
-          name: 'Current Client',
+          name: 'Your Company',
           legal_name: '',
           country: '',
           nzbn: '',
@@ -286,7 +286,7 @@
       return;
     }
     if (!exemptClientId) {
-      exemptErr = 'Choose a Client for this exemption.';
+      exemptErr = 'Choose a Company for this exemption.';
       return;
     }
     if (exemptScope === 'device' && !exemptDeviceId) {

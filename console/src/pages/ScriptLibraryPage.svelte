@@ -343,7 +343,7 @@
         runSiteId = clientSites[0]?.id ?? '';
       }
     } catch (e) {
-      clientContextErr = e instanceof Error ? e.message : 'Could not load devices for this Client.';
+      clientContextErr = e instanceof Error ? e.message : 'Could not load devices for your Company.';
     } finally {
       loadingClientContext = false;
     }
@@ -413,7 +413,7 @@
     runErr = '';
     runNotice = '';
     if (!selectedClientId) {
-      runErr = 'Choose a Client first.';
+      runErr = 'Choose a Company first.';
       return;
     }
     if (targetDeviceIds.length === 0) {
@@ -582,9 +582,9 @@
     what: 'Manage PowerShell and shell scripts that can run on managed devices.',
     how: 'Each script is saved under a Client and keeps every version. Running a script needs passkey approval before the server sends the signed command to the devices.',
     tasks: [
-      'Create a script: choose Add script, pick the Client, enter the script and its body, then save.',
+      'Create a script: choose Add script, pick your Company, enter the script and its body, then save.',
       'Change a script: select Edit on a custom script. A new body is saved as a new version.',
-      'Run a script: open Run, pick the Client, a device or a site, the script and version, then choose Run script and approve with your passkey.',
+      'Run a script: open Run, pick your Company, a device or a site, the script and version, then choose Run script and approve with your passkey.',
       'See results: open Executions to check status, exit code and output.',
     ],
     learnMore: { label: 'Full guide in repository', href: 'docs/design/UX-STANDARD.md' },
@@ -754,7 +754,7 @@
           bind:value={selectedClientId}
           onchange={() => void handleClientChange()}
           tip="The Client whose devices will receive the script."
-          help="Changing the Client reloads its devices, sites and scripts."
+          help="Changing your Company reloads its devices, sites and scripts."
         />
         {#if clientContextErr}
           <div class="glass-notice glass-notice--warning" role="alert">{clientContextErr}</div>
@@ -803,8 +803,8 @@
             options={runScriptOptions}
             value={runScriptId}
             onchange={(e) => void selectRunScript((e.currentTarget as HTMLSelectElement).value)}
-            tip="The saved script to run. The script must belong to this Client."
-            help={runScriptOptions.length === 0 ? 'This Client has no scripts yet.' : 'Pick a script from this Client.'}
+            tip="The saved script to run. The script must belong to your Company."
+            help={runScriptOptions.length === 0 ? 'This Client has no scripts yet.' : 'Pick a script from your Company.'}
           />
           <Select
             id="run-version"

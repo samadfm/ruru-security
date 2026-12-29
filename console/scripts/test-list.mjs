@@ -316,4 +316,5 @@ export const tests = [
   'test-6710-vault-tray-create-steps.mjs',
   'test-6720-rmm-remote-desktop-drives-bitlocker.mjs',
   'test-remote-desktop-v0.mjs',
+  'test-single-company-mode.mjs',
 ];

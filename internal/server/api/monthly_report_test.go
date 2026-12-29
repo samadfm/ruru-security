@@ -29,6 +29,7 @@ func TestMonthlyReportSettingsCRUD(t *testing.T) {
 	srv, err := NewServer(Dependencies{
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
+		InstallMode:     InstallModeProvider,
 		Store:           memStore,
 		Auth:            authSvc,
 		Now:             func() time.Time { return now },
@@ -149,6 +150,7 @@ func TestMonthlyReportSettingsValidation(t *testing.T) {
 	srv, err := NewServer(Dependencies{
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
+		InstallMode:     InstallModeProvider,
 		Store:           memStore,
 		Auth:            authSvc,
 		Now:             func() time.Time { return now },
@@ -248,6 +250,7 @@ func TestMonthlyReportSnapshotTenantIsolation(t *testing.T) {
 	srv, err := NewServer(Dependencies{
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
+		InstallMode:     InstallModeProvider,
 		Store:           memStore,
 		Auth:            authSvc,
 		Now:             func() time.Time { return now },
@@ -452,6 +455,7 @@ func TestMonthlyReportScheduleRunsOncePerMonth(t *testing.T) {
 	srv, err := NewServer(Dependencies{
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
+		InstallMode:     InstallModeProvider,
 		Store:           memStore,
 		Auth:            authSvc,
 		Now:             func() time.Time { return now },
@@ -565,6 +569,7 @@ func TestMonthlyReportScheduleRunsOncePerMonth(t *testing.T) {
 	srv2, err := NewServer(Dependencies{
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
+		InstallMode:     InstallModeProvider,
 		Store:           memStore,
 		Auth:            authSvc,
 		Now:             func() time.Time { return now2 },
@@ -608,6 +613,7 @@ func TestGenerateMonthlyInterimReport(t *testing.T) {
 	srv, err := NewServer(Dependencies{
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
+		InstallMode:     InstallModeProvider,
 		Store:           memStore,
 		Auth:            authSvc,
 		Now:             func() time.Time { return now },
@@ -726,6 +732,7 @@ func TestGenerateMonthlyInterimReportNotEnabled(t *testing.T) {
 	srv, err := NewServer(Dependencies{
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
+		InstallMode:     InstallModeProvider,
 		Store:           memStore,
 		Auth:            authSvc,
 		Now:             func() time.Time { return now },
@@ -799,6 +806,7 @@ func TestGenerateMonthlyInterimReportTenantIsolation(t *testing.T) {
 	srv, err := NewServer(Dependencies{
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
+		InstallMode:     InstallModeProvider,
 		Store:           memStore,
 		Auth:            authSvc,
 		Now:             func() time.Time { return now },

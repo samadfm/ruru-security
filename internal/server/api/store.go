@@ -2386,11 +2386,30 @@ func (m *MemStore) IsEnrollmentTokenActive(_ context.Context, tokenID string) (b
 	return true, nil
 }
 
-func (m *MemStore) CreateToken(_ context.Context, tenantID, label string, maxUses int, ttl time.Duration, requireApproval bool) (string, EnrollmentToken, error) {
+// SiteTokenStore is an optional extension of Store that binds an enrollment
+// token to a specific Site within the tenant (ADR-048).
+type SiteTokenStore interface {
+	CreateTokenWithSite(ctx context.Context, tenantID, label, siteID string, maxUses int, ttl time.Duration, requireApproval bool) (plain string, record EnrollmentToken, err error)
+}
+
+func (m *MemStore) CreateToken(ctx context.Context, tenantID, label string, maxUses int, ttl time.Duration, requireApproval bool) (string, EnrollmentToken, error) {
+	return m.CreateTokenWithSite(ctx, tenantID, label, "", maxUses, ttl, requireApproval)
+}
+
+func (m *MemStore) CreateTokenWithSite(_ context.Context, tenantID, label, siteID string, maxUses int, ttl time.Duration, requireApproval bool) (string, EnrollmentToken, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if _, ok := m.clients[tenantID]; !ok {
 		return "", EnrollmentToken{}, ErrNotFound
+	}
+	trimmedSite := strings.TrimSpace(siteID)
+	if trimmedSite != "" {
+		if m.clientSites == nil || m.clientSites[tenantID] == nil {
+			return "", EnrollmentToken{}, ErrNotFound
+		}
+		if _, ok := m.clientSites[tenantID][trimmedSite]; !ok {
+			return "", EnrollmentToken{}, ErrNotFound
+		}
 	}
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -2411,6 +2430,7 @@ func (m *MemStore) CreateToken(_ context.Context, tenantID, label string, maxUse
 	tok := EnrollmentToken{
 		ID:              id,
 		TenantID:        tenantID,
+		SiteID:          trimmedSite,
 		Label:           strings.TrimSpace(label),
 		TokenHash:       serverenroll.HashToken(plain),
 		MaxUses:         maxUses,
@@ -2440,6 +2460,7 @@ func (m *MemStore) ConsumeToken(_ context.Context, tokenHash [32]byte, now time.
 	m.tokensByID[id] = tok
 	return serverenroll.TokenGrant{
 		TenantID:        tok.TenantID,
+		SiteID:          tok.SiteID,
 		RequireApproval: tok.RequireApproval,
 	}, nil
 }
@@ -2500,9 +2521,16 @@ func (m *MemStore) CreateDeviceWithStatus(_ context.Context, d serverenroll.NewD
 		}
 		return "", serverenroll.ErrPendingCapReached
 	}
+	// Resolve site_id: use token's site if valid for this tenant, otherwise attach to Default Site.
+	resolvedSiteID, resolvedSiteName, err := m.ensureDefaultOrTargetSiteLocked(d.TenantID, d.SiteID, now)
+	if err != nil {
+		return "", err
+	}
 	m.devices[d.TenantID][d.DeviceID] = Device{
 		ID:           d.DeviceID,
 		TenantID:     d.TenantID,
+		SiteID:       resolvedSiteID,
+		SiteName:     resolvedSiteName,
 		Hostname:     d.Hostname,
 		Status:       status,
 		Online:       status == "active",

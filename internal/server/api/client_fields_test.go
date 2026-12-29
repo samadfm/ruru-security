@@ -30,6 +30,7 @@ func TestClientFieldsCreateUpdateValidationAndPartialPatch(t *testing.T) {
 	srv, err := NewServer(Dependencies{
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
+		InstallMode:     InstallModeProvider,
 		Store:           memStore,
 		Auth:            authSvc,
 		Now:             func() time.Time { return now },

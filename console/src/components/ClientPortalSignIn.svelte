@@ -93,7 +93,7 @@
     onClearError();
     const provider = providers.find((p) => p.id === providerId);
     if (!provider) {
-      loginError = 'SSO provider not configured for this Client.';
+      loginError = 'SSO provider not configured for your Company.';
       return;
     }
     // Build the authorization URL with state bound to provider and Client

@@ -16,12 +16,12 @@
   );
 
   const LABELS: Record<string, { title: string; help: string; preview?: boolean }> = {
-    vault: { title: 'Password vault', help: 'Lets people on this Client store and share passwords safely. The vault is opened in the Ruru tray app.', preview: true },
-    remote_desktop: { title: 'Remote desktop', help: 'Lets your technicians connect to computers of this Client, with a record of every session.' },
-    rmm: { title: 'Computer management', help: 'Scripts, services, processes and files on computers of this Client.' },
+    vault: { title: 'Password vault', help: 'Lets people on your Company store and share passwords safely. The vault is opened in the Ruru tray app.', preview: true },
+    remote_desktop: { title: 'Remote desktop', help: 'Lets your technicians connect to computers of your Company, with a record of every session.' },
+    rmm: { title: 'Computer management', help: 'Scripts, services, processes and files on computers of your Company.' },
     ransomware_restore: { title: 'Ransomware restore', help: 'Restore files after a ransomware attack.', preview: true },
-    software_install: { title: 'Install and remove software', help: 'Install and uninstall approved programs on computers of this Client.', preview: true },
-    application_control: { title: 'Application control', help: 'Decide which programs may run on computers of this Client.', preview: true },
+    software_install: { title: 'Install and remove software', help: 'Install and uninstall approved programs on computers of your Company.', preview: true },
+    application_control: { title: 'Application control', help: 'Decide which programs may run on computers of your Company.', preview: true },
     bitlocker_control: { title: 'BitLocker control', help: 'Turn disk encryption on or off and keep the recovery keys in Ruru.' },
   };
 
@@ -68,15 +68,15 @@
 </script>
 
 <Card>
-  <h2>Features for this Client</h2>
-  <p class="muted">Switch features on or off for this Client only. A feature that is not offered by the installation owner cannot be switched on here.</p>
+  <h2>Features for your Company</h2>
+  <p class="muted">Switch features on or off for your Company only. A feature that is not offered by the installation owner cannot be switched on here.</p>
   {#if statusMsg}<div class="glass-notice glass-notice--success" role="status"><p>{statusMsg}</p></div>{/if}
   {#if loading}
     <Skeleton />
   {:else if errorMsg}
     <LoadError status={errorStatus} message={errorMsg} onRetry={load} />
   {:else if features.length === 0}
-    <EmptyState title="No features offered" detail="The installation owner has not offered any features for this Client yet." />
+    <EmptyState title="No features offered" detail="The installation owner has not offered any features for your Company yet." />
   {:else}
     <ul class="feature-list">
       {#each features as f (f.key)}

@@ -31,6 +31,7 @@ func TestHomePortalRequiresHomeSessionAndCSRF(t *testing.T) {
 	srv, err := NewServer(Dependencies{
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
+		InstallMode:     InstallModeProvider,
 		Store:           NewMemStore(),
 		Auth:            authSvc,
 		Now:             clock,

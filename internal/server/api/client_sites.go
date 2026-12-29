@@ -16,6 +16,10 @@ import (
 	"github.com/ruru-security/ruru/internal/server/auth"
 )
 
+// DefaultSiteName is the automatic Site created during single_company setup
+// and used as the default target when an enrollment token does not name a Site.
+const DefaultSiteName = "Default Site"
+
 // ClientSite represents 1 physical or logical location under a Client (B-056 section 2).
 type ClientSite struct {
 	ID          string    `json:"id"`
@@ -35,6 +39,40 @@ func (m *MemStore) enrichDeviceSiteLocked(d Device) Device {
 		out.SiteName = ""
 	}
 	return out
+}
+
+// ensureDefaultOrTargetSiteLocked returns the target siteID if it exists in
+// tenantID, otherwise finds or creates DefaultSiteName ("Default Site") for
+// tenantID so every newly enrolled device has a non-null site_id (ADR-048).
+func (m *MemStore) ensureDefaultOrTargetSiteLocked(tenantID, targetSiteID string, now time.Time) (string, string, error) {
+	if m.clientSites == nil {
+		m.clientSites = make(map[string]map[string]ClientSite)
+	}
+	if m.clientSites[tenantID] == nil {
+		m.clientSites[tenantID] = make(map[string]ClientSite)
+	}
+	if trimmed := strings.TrimSpace(targetSiteID); trimmed != "" {
+		if st, ok := m.clientSites[tenantID][trimmed]; ok {
+			return st.ID, st.Name, nil
+		}
+	}
+	for _, st := range m.clientSites[tenantID] {
+		if strings.EqualFold(strings.TrimSpace(st.Name), DefaultSiteName) {
+			return st.ID, st.Name, nil
+		}
+	}
+	id, err := newUUIDv4()
+	if err != nil {
+		return "", "", err
+	}
+	rec := ClientSite{
+		ID:        id,
+		ClientID:  tenantID,
+		Name:      DefaultSiteName,
+		CreatedAt: now,
+	}
+	m.clientSites[tenantID][id] = rec
+	return rec.ID, rec.Name, nil
 }
 
 func (m *MemStore) countSiteDevicesLocked(clientID, siteID string) int {
@@ -477,6 +515,22 @@ func (s *Server) handleDeleteClientSite(w http.ResponseWriter, r *http.Request) 
 	}
 	clientID := strings.TrimSpace(r.PathValue("clientID"))
 	siteID := strings.TrimSpace(r.PathValue("siteID"))
+	var body struct {
+		StepUp *auth.ActionStepUpProof `json:"stepup,omitempty"`
+	}
+	if r.Body != nil && r.ContentLength != 0 {
+		if err := decodeJSONStrict(r, &body); err != nil {
+			writeError(w, http.StatusBadRequest, "invalid delete site payload")
+			return
+		}
+	}
+	target := stepUpSiteDeleteV1{
+		ClientID: clientID,
+		SiteID:   siteID,
+	}
+	if !s.requireActionStepUp(w, r, StepUpActionSiteDelete, target, body.StepUp) {
+		return
+	}
 	if err := s.deps.Store.DeleteClientSite(r.Context(), clientID, siteID); err != nil {
 		switch {
 		case errors.Is(err, ErrNotFound):

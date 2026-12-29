@@ -392,7 +392,7 @@
         <div class="glass-policy-header">
           <div>
             <h3>Client-wide web filtering policy</h3>
-            <p class="glass-muted">Applies to all devices in this Client unless overridden by a device policy.</p>
+            <p class="glass-muted">Applies to all devices in your Company unless overridden by a device policy.</p>
           </div>
           <div class="glass-policy-status">
             <StatusPill tone={getModePill(clientPolicy?.mode ?? 'off').tone}>{getModePill(clientPolicy?.mode ?? 'off').label}</StatusPill>

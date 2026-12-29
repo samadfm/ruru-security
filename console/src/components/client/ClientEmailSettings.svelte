@@ -100,7 +100,7 @@
 </script>
 
 <Card heading="Email identity">
-  <p class="card-desc">How emails from Ruru appear for this Client. Uses the MSP mail server with your display name and Reply-To address.</p>
+  <p class="card-desc">How emails from Ruru appear for your Company. Uses the MSP mail server with your display name and Reply-To address.</p>
 
   {#if notice}
     <div class="glass-notice glass-notice--success" role="status">{notice}</div>
@@ -117,7 +117,7 @@
         <Input
           id="email-display-name"
           label="Display name"
-          tip="Name shown in the From line of emails for this Client, for example Acme IT for ClientCo."
+          tip="Name shown in the From line of emails for your Company, for example Acme IT for ClientCo."
           bind:value={displayName}
           disabled={!canManage || saving}
           maxlength={128}

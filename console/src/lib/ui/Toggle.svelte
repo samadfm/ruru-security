@@ -23,6 +23,7 @@
     onchange={() => onchange?.(checked)}
   />
   <span class="glass-toggle__track" aria-hidden="true"></span>
+  <span class="glass-toggle__state" aria-hidden="true">{checked ? 'On' : 'Off'}</span>
   <span class="glass-toggle__label">{label}</span>
 </label>
 {#if help}
@@ -83,6 +84,12 @@
   .glass-toggle input:disabled + .glass-toggle__track {
     opacity: var(--glass-disabled-opacity);
     cursor: not-allowed;
+  }
+  .glass-toggle__state {
+    font-size: var(--glass-type-xs);
+    font-weight: var(--glass-weight-semibold);
+    color: var(--glass-text-secondary);
+    min-width: 24px;
   }
   .glass-toggle__label {
     font-size: var(--glass-type-base);

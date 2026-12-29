@@ -12,6 +12,7 @@ import (
 
 	"github.com/ruru-security/ruru/internal/release"
 	"github.com/ruru-security/ruru/internal/server/agentapi"
+	serverapi "github.com/ruru-security/ruru/internal/server/api"
 )
 
 // ADR-030 default service constants and network port separation.
@@ -33,6 +34,7 @@ type Config struct {
 	AgentAddr       string
 	ConsoleAddr     string
 	ConsoleMode     string // "localhost" (default) or "lan" (B-012)
+	InstallMode     string // "single_company" (default) or "provider" (ADR-048)
 	ConsoleHostname string // Optional FQDN or machine hostname for LAN mode WebAuthn RP ID & TLS SAN
 	ConsoleDir      string
 	DataDir         string
@@ -70,6 +72,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		AgentAddr:       strings.TrimSpace(getenv("RURU_AGENT_ADDR")),
 		ConsoleAddr:     strings.TrimSpace(getenv("RURU_CONSOLE_ADDR")),
 		ConsoleMode:     strings.ToLower(strings.TrimSpace(getenv("RURU_CONSOLE_MODE"))),
+		InstallMode:     strings.ToLower(strings.TrimSpace(getenv("RURU_INSTALL_MODE"))),
 		ConsoleHostname: strings.ToLower(strings.TrimSpace(getenv("RURU_CONSOLE_HOSTNAME"))),
 		ConsoleDir:      strings.TrimSpace(getenv("RURU_CONSOLE_DIR")),
 		DataDir:         strings.TrimSpace(getenv("RURU_DATA_DIR")),
@@ -100,6 +103,9 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		} else {
 			cfg.ConsoleMode = ConsoleModeLocalhost
 		}
+	}
+	if cfg.InstallMode == "" {
+		cfg.InstallMode = serverapi.InstallModeSingleCompany
 	}
 	if cfg.ConsoleAddr == "" {
 		if cfg.ConsoleMode == ConsoleModeLAN {
@@ -181,6 +187,9 @@ func (c Config) Validate() error {
 	mode := strings.ToLower(strings.TrimSpace(c.ConsoleMode))
 	if mode != "" && mode != ConsoleModeLocalhost && mode != ConsoleModeLAN {
 		return fmt.Errorf("invalid RURU_CONSOLE_MODE %q (want %q or %q)", c.ConsoleMode, ConsoleModeLocalhost, ConsoleModeLAN)
+	}
+	if _, err := serverapi.ParseInstallMode(c.InstallMode); err != nil {
+		return err
 	}
 	if hn := strings.TrimSpace(c.ConsoleHostname); hn != "" {
 		if !isValidConsoleHostname(hn) {

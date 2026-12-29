@@ -39,7 +39,7 @@
     id: alert.id,
     severity: severityLabel(alert.severity),
     title: alert.title,
-    client: 'Current Client',
+    client: 'Your Company',
     device: alert.device_id ? alert.device_name || deviceNames.get(alert.device_id) || alert.device_id : 'All devices',
     created_at: timeAgo(alert.created_at),
   })));
@@ -97,7 +97,7 @@
 </script>
 
 <div class="alerts-page">
-  <PageHeader title="Alerts" detail="Review and track security events for this Client." {help}>
+  <PageHeader title="Alerts" detail="Review and track security events for your Company." {help}>
     {#snippet actions()}
       <Button variant="secondary" loading={loading} onclick={() => void onRefresh()}>Refresh</Button>
     {/snippet}
@@ -121,7 +121,7 @@
     {:else}
       {#if error}<p class="inline-error" role="status">{error} <Button variant="secondary" onclick={() => void onRefresh()}>Try again</Button></p>{/if}
       {#if visible.length === 0}
-        <EmptyState title={filter === 'open' ? 'No open alerts' : 'No alerts yet'} detail="New security alerts for this Client will appear here." />
+        <EmptyState title={filter === 'open' ? 'No open alerts' : 'No alerts yet'} detail="New security alerts for your Company will appear here." />
       {:else}
         <Table {columns} {rows} caption="Security alerts with severity, title, Client, device, and time" onSort={sortBy}>
           {#snippet cell(row, key)}
@@ -147,7 +147,7 @@
         <h3>{selected.title}</h3>
         <p>{selected.detail}</p>
         <dl>
-          <div><dt>Client</dt><dd>Current Client</dd></div>
+          <div><dt>Client</dt><dd>Your Company</dd></div>
           <div><dt>Device</dt><dd>{selected.device_name || (selected.device_id ? deviceNames.get(selected.device_id) || selected.device_id : 'All devices')}</dd></div>
           <div><dt>Category</dt><dd>{selected.category}</dd></div>
           <div><dt>First seen</dt><dd><time datetime={selected.created_at}>{new Date(selected.created_at).toLocaleString()}</time></dd></div>

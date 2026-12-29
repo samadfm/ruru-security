@@ -160,6 +160,7 @@ type EnrollmentToken struct {
 	ID              string    `json:"id"`
 	IDPrefix        string    `json:"id_prefix"`
 	TenantID        string    `json:"tenant_id"`
+	SiteID          string    `json:"site_id,omitempty"`
 	Label           string    `json:"label"`
 	TokenHash       [32]byte  `json:"-"`
 	MaxUses         int       `json:"max_uses"`

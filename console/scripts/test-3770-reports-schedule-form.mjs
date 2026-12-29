@@ -17,7 +17,7 @@ const labels = [
   'label="Day of month"',
   'label="Detail level"',
   'Recipients',
-  'label="Use Client branding"',
+  'label="Use Company branding"',
 ];
 
 for (const label of labels) {

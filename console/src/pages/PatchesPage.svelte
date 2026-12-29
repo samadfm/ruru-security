@@ -451,7 +451,7 @@
       <div class="row-actions">
         {#if isMSP}
           <Button variant={scope === 'client' ? 'primary' : 'secondary'} onclick={() => (scope = 'client')}>
-            Current Client
+            Your Company
           </Button>
           <Button variant={scope === 'fleet' ? 'primary' : 'secondary'} onclick={() => (scope = 'fleet')}>
             All Clients (Fleet)

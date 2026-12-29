@@ -44,6 +44,7 @@ func TestCSRFMissingHeaderReturns403OnPUTRoutes(t *testing.T) {
 	srv, err := NewServer(Dependencies{
 		CanonicalOrigin: rp.Origin,
 		AllowedOrigins:  []string{rp.Origin},
+		InstallMode:     InstallModeProvider,
 		Store:           store,
 		Auth:            authSvc,
 		Now:             clock,

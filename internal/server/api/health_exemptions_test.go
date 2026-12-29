@@ -316,9 +316,13 @@ func TestPgStoreHealthExemptionsAndRLS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	siteA, err := s.CreateClientSite(asClient(bg, a.ID), a.ID, DefaultSiteName)
+	if err != nil {
+		t.Fatal(err)
+	}
 	devA, _ := newUUIDv4()
 	if err := s.DB.InTenants(bg, []string{a.ID}, false, func(tx pgx.Tx) error {
-		_, execErr := tx.Exec(bg, `INSERT INTO devices (id, tenant_id, hostname, status) VALUES ($1::uuid, $2::uuid, 'TENANT-A-PC1', 'active')`, devA, a.ID)
+		_, execErr := tx.Exec(bg, `INSERT INTO devices (id, tenant_id, site_id, hostname, status) VALUES ($1::uuid, $2::uuid, $3::uuid, 'TENANT-A-PC1', 'active')`, devA, a.ID, siteA.ID)
 		return execErr
 	}); err != nil {
 		t.Fatal(err)

@@ -620,11 +620,19 @@ func TestHomeMethodsClientScope(t *testing.T) {
 	})
 
 	// 2. CreateKidsProfile
+	siteA, err := s.CreateClientSite(msp, tenantA.ID, DefaultSiteName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	siteB, err := s.CreateClientSite(msp, tenantB.ID, DefaultSiteName)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Run("CreateKidsProfile", func(t *testing.T) {
 		// Need a device for the profile (insert via MSP scope to satisfy RLS)
 		devID := "dddddddd-dddd-4ddd-8ddd-dddddddddddd"
 		err := s.DB.InTenants(bg, []string{tenantA.ID}, true, func(tx pgx.Tx) error {
-			_, err := tx.Exec(bg, `INSERT INTO devices (id, tenant_id, hostname, status, modules, enrolled_at) VALUES ($1, $2, 'test-device', 'active', '{}', now())`, devID, tenantA.ID)
+			_, err := tx.Exec(bg, `INSERT INTO devices (id, tenant_id, site_id, hostname, status, modules, enrolled_at) VALUES ($1, $2, $3, 'test-device', 'active', '{}', now())`, devID, tenantA.ID, siteA.ID)
 			return err
 		})
 		if err != nil {
@@ -660,7 +668,7 @@ func TestHomeMethodsClientScope(t *testing.T) {
 		devID := "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee"
 		by := 2015
 		err := s.DB.InTenants(bg, []string{tenantA.ID}, true, func(tx pgx.Tx) error {
-			_, err := tx.Exec(bg, `INSERT INTO devices (id, tenant_id, hostname, status, modules, enrolled_at) VALUES ($1, $2, 'test-device', 'active', '{}', now())`, devID, tenantA.ID)
+			_, err := tx.Exec(bg, `INSERT INTO devices (id, tenant_id, site_id, hostname, status, modules, enrolled_at) VALUES ($1, $2, $3, 'test-device', 'active', '{}', now())`, devID, tenantA.ID, siteA.ID)
 			return err
 		})
 		if err != nil {
@@ -702,7 +710,7 @@ func TestHomeMethodsClientScope(t *testing.T) {
 		devID := "ffffffff-ffff-4fff-8fff-ffffffffffff"
 		by := 2015
 		err := s.DB.InTenants(bg, []string{tenantA.ID}, true, func(tx pgx.Tx) error {
-			_, err := tx.Exec(bg, `INSERT INTO devices (id, tenant_id, hostname, status, modules, enrolled_at) VALUES ($1, $2, 'test-device', 'active', '{}', now())`, devID, tenantA.ID)
+			_, err := tx.Exec(bg, `INSERT INTO devices (id, tenant_id, site_id, hostname, status, modules, enrolled_at) VALUES ($1, $2, $3, 'test-device', 'active', '{}', now())`, devID, tenantA.ID, siteA.ID)
 			return err
 		})
 		if err != nil {
@@ -722,7 +730,7 @@ func TestHomeMethodsClientScope(t *testing.T) {
 		// Cannot delete another tenant's profile (create one for tenant B first via MSP)
 		devIDB := "ffffffff-ffff-4fff-8fff-fffffffffffe"
 		err = s.DB.InTenants(bg, []string{tenantB.ID}, true, func(tx pgx.Tx) error {
-			_, err := tx.Exec(bg, `INSERT INTO devices (id, tenant_id, hostname, status, modules, enrolled_at) VALUES ($1, $2, 'test-device', 'active', '{}', now())`, devIDB, tenantB.ID)
+			_, err := tx.Exec(bg, `INSERT INTO devices (id, tenant_id, site_id, hostname, status, modules, enrolled_at) VALUES ($1, $2, $3, 'test-device', 'active', '{}', now())`, devIDB, tenantB.ID, siteB.ID)
 			return err
 		})
 		if err != nil {
