@@ -945,7 +945,7 @@
       }}>
         Why is my score {device.posture_score}?
       </Button>
-      <StatusPill tone={device.online ? 'protected' : 'danger'}>{device.online ? 'Online' : `Offline (${device.status})`}</StatusPill>
+      <StatusPill tone={device.online ? 'protected' : 'danger'}>{device.online ? 'Online' : device.status === 'active' ? 'Offline' : `Offline (${device.status})`}</StatusPill>
     </div>
   </div>
 

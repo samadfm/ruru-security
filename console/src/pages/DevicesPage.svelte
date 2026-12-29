@@ -39,7 +39,7 @@
     id: device.id, hostname: device.hostname, primary_ip: devicePrimaryAddress(device) || 'Pending sync',
     agent_version: device.agent_version || 'Not reported',
     last_seen: formatRelativeTime(device.last_seen),
-    status: device.status === 'pending' ? 'Pending approval' : device.online ? 'Online' : `Offline (${device.status})`,
+    status: device.status === 'pending' ? 'Pending approval' : device.online ? 'Online' : device.status === 'active' ? 'Offline' : `Offline (${device.status})`,
     score: device.posture_measured ? `${device.posture_score}/100` : 'Not measured yet (Linux checks coming soon)',
     protection: isLinux(device) ? 'Linux (protection checks only)' : device.defender.real_time_protection ? 'Protected' : 'Needs check',
     modules: 'View modules',
@@ -61,7 +61,7 @@
   function sortValue(device: ApiDevice, key: string): string {
     switch (key) {
       case 'primary_ip': return devicePrimaryAddress(device);
-      case 'status': return device.status === 'pending' ? 'Pending approval' : device.online ? 'Online' : `Offline ${device.status}`;
+      case 'status': return device.status === 'pending' ? 'Pending approval' : device.online ? 'Online' : device.status === 'active' ? 'Offline' : `Offline ${device.status}`;
       case 'score': return device.posture_measured ? String(device.posture_score).padStart(3, '0') : '';
       case 'protection': return isLinux(device) ? 'Linux protection checks only' : device.defender.real_time_protection ? 'Protected' : 'Needs check';
       case 'agent_version': return device.agent_version ?? '';
@@ -188,9 +188,9 @@
   }
   .pending-list { margin-top: var(--glass-space-4); }
   .action-row { display: flex; flex-wrap: wrap; gap: var(--glass-space-2); }
-  .device-toolbar { display: flex; align-items: end; gap: var(--glass-space-4); margin-bottom: var(--glass-space-4); flex-wrap: wrap; }
+  .device-toolbar { display: flex; align-items: flex-start; gap: var(--glass-space-4); margin-bottom: var(--glass-space-4); flex-wrap: wrap; }
   .device-toolbar > :first-child { width: min(420px, 100%); }
-  .result-count { color: var(--glass-text-muted); font-size: var(--glass-type-sm); white-space: nowrap; }
+  .result-count { color: var(--glass-text-muted); font-size: var(--glass-type-sm); white-space: nowrap; padding-top: calc(var(--glass-space-4) + var(--glass-space-2)); }
   .device-loading { padding: var(--glass-space-3); }
   .glass-notice { padding: var(--glass-space-3) var(--glass-space-4); border-radius: var(--glass-radius-sm); font-size: var(--glass-type-sm); line-height: 1.5; }
   .glass-notice--success { background: var(--glass-status-protected-bg); border: 1px solid var(--glass-status-protected-border); color: var(--glass-status-protected); box-shadow: var(--glass-highlight), var(--glass-shadow-sm), var(--glass-status-protected-glow); }
