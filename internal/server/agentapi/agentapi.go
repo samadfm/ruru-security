@@ -13,7 +13,6 @@ package agentapi
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -26,9 +25,9 @@ import (
 	"time"
 
 	serverapi "github.com/ruru-security/ruru/internal/server/api"
+	"github.com/ruru-security/ruru/internal/server/remoterelay"
 	"github.com/ruru-security/ruru/internal/server/sanitize"
 	"github.com/ruru-security/ruru/internal/server/sync"
-	"github.com/ruru-security/ruru/internal/sign"
 	"github.com/ruru-security/ruru/internal/signedcmd"
 	"github.com/ruru-security/ruru/internal/softwarepolicy"
 	"github.com/ruru-security/ruru/internal/version"
@@ -84,7 +83,6 @@ type Report struct {
 	PostureChecks      []serverapi.PostureCheckSummary   `json:"posture_checks,omitempty"`
 	Disks              []serverapi.DiskSummary           `json:"disks"`
 	FixedDrives        []string                          `json:"fixed_drives,omitempty"`
-	RemoteDesktopID    string                            `json:"remote_desktop_id,omitempty"`
 	Software           []serverapi.SoftwareSummary       `json:"software"` // nil means unchanged
 	PendingUpdates     int                               `json:"pending_updates"`
 	PendingUpdateItems []serverapi.PendingUpdateSummary  `json:"pending_update_items,omitempty"`
@@ -119,65 +117,6 @@ type USBException struct {
 	ExpiresAt string `json:"expires_at"`
 }
 
-// RemoteRelayPolicy delivers the self-hosted RustDesk OSS relay host and pinned
-// public key to the agent inside the signed mTLS policy response.
-type RemoteRelayPolicy struct {
-	RelayHost      string          `json:"relay_host"`
-	RelayPublicKey string          `json:"relay_public_key"`
-	SignedEnvelope json.RawMessage `json:"signed_envelope,omitempty"`
-}
-
-// RemoteRelaySignedPayload is the canonical payload signed under sign.PurposePolicy
-// so agents can verify the relay host and public key came from the server.
-type RemoteRelaySignedPayload struct {
-	TenantID       string `json:"tenant_id"`
-	DeviceID       string `json:"device_id"`
-	RelayHost      string `json:"relay_host"`
-	RelayPublicKey string `json:"relay_public_key"`
-}
-
-// SignRemoteRelayPolicy signs a RemoteRelaySignedPayload under sign.PurposePolicy.
-func SignRemoteRelayPolicy(kid string, priv ed25519.PrivateKey, tenantID, deviceID, relayHost, relayPublicKey string) (*RemoteRelayPolicy, error) {
-	payload, err := json.Marshal(RemoteRelaySignedPayload{
-		TenantID:       strings.TrimSpace(tenantID),
-		DeviceID:       strings.TrimSpace(deviceID),
-		RelayHost:      strings.TrimSpace(relayHost),
-		RelayPublicKey: strings.TrimSpace(relayPublicKey),
-	})
-	if err != nil {
-		return nil, err
-	}
-	env, err := sign.Sign(sign.PurposePolicy, kid, priv, payload)
-	if err != nil {
-		return nil, err
-	}
-	return &RemoteRelayPolicy{
-		RelayHost:      strings.TrimSpace(relayHost),
-		RelayPublicKey: strings.TrimSpace(relayPublicKey),
-		SignedEnvelope: json.RawMessage(env),
-	}, nil
-}
-
-// VerifyRemoteRelayPolicy verifies a signed RemoteRelayPolicy envelope against pub
-// and checks that the signed payload matches the outer relay_host and relay_public_key.
-func VerifyRemoteRelayPolicy(pub ed25519.PublicKey, p RemoteRelayPolicy) (RemoteRelaySignedPayload, error) {
-	dec, err := sign.DecodeEnvelope(p.SignedEnvelope)
-	if err != nil {
-		return RemoteRelaySignedPayload{}, err
-	}
-	if err := sign.VerifyDetached(sign.PurposePolicy, pub, dec.Payload, dec.Signature); err != nil {
-		return RemoteRelaySignedPayload{}, err
-	}
-	var payload RemoteRelaySignedPayload
-	if err := json.Unmarshal(dec.Payload, &payload); err != nil {
-		return RemoteRelaySignedPayload{}, err
-	}
-	if payload.RelayHost != strings.TrimSpace(p.RelayHost) || payload.RelayPublicKey != strings.TrimSpace(p.RelayPublicKey) {
-		return RemoteRelaySignedPayload{}, errors.New("signed remote relay payload does not match outer fields")
-	}
-	return payload, nil
-}
-
 // Policy is what the agent applies.
 type Policy struct {
 	DeviceID          string                    `json:"device_id"`
@@ -192,7 +131,6 @@ type Policy struct {
 	FeatureFlags      serverapi.FeatureFlags    `json:"feature_flags,omitempty"`
 	ChromeExtensionID string                    `json:"chrome_extension_id,omitempty"`
 	EdgeExtensionID   string                    `json:"edge_extension_id,omitempty"`
-	RemoteRelay       *RemoteRelayPolicy        `json:"remote_relay,omitempty"`
 }
 
 // Handler serves the agent routes.
@@ -202,7 +140,6 @@ type Handler struct {
 	OfferRelease           func(ctx context.Context, tenantID, deviceID, currentVersion string) *serverapi.OfferedRelease
 	OfferServerAddresses   func(ctx context.Context) []string
 	OfferPendingCommands   func(ctx context.Context, tenantID, deviceID string, now time.Time) []signedcmd.Envelope
-	OfferRemoteRelay       func(ctx context.Context, tenantID, deviceID string) *RemoteRelayPolicy
 	GetLatestCRL           func(ctx context.Context) *serverapi.CommandRevocationRecord
 	OnCommandResult        func(ctx context.Context, tenantID, deviceID, commandID string, res CommandResultReport) error
 	OnDiagBundleUpload     func(ctx context.Context, tenantID, deviceID string, data []byte) error
@@ -211,6 +148,7 @@ type Handler struct {
 	LookupRelease          func(ctx context.Context, releaseID string) (storageDir string, allowedArtifacts []string, ok bool)
 	CheckOwnerKeyApproval  func(ctx context.Context, tenantID, deviceID string, now time.Time) (requestID string, expiresAt time.Time, pending bool)
 	ApproveOwnerKeyRelease func(ctx context.Context, tenantID, deviceID, requestID string, now time.Time) ([]signedcmd.RootAuthenticator, error)
+	RemoteRelay            *remoterelay.Hub
 
 	mu                   gosync.Mutex
 	last                 map[string]time.Time
@@ -232,6 +170,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /agent/v1/bitlocker/key", h.bitlockerKeyUpload)
 	mux.HandleFunc("GET /agent/v1/owner-key-approval", h.ownerKeyApprovalCheck)
 	mux.HandleFunc("POST /agent/v1/owner-key-approval/approve", h.ownerKeyApprovalApprove)
+	mux.HandleFunc("GET /agent/v1/remote-sessions/{sessionID}/ws", h.remoteSessionWS)
 	// Legacy routes removed in this release: return 410 Gone so old agents
 	// treat them with normal backoff and stop retrying.
 	mux.HandleFunc("POST /agent/v1/shell/poll", h.legacyGone)
@@ -427,9 +366,6 @@ func (h *Handler) report(w http.ResponseWriter, r *http.Request) {
 		for _, dk := range d.Disks {
 			addDrive(dk.Mount)
 		}
-	}
-	if rid := sanitizeRemoteDesktopID(rep.RemoteDesktopID); rid != "" {
-		d.RemoteDesktopID = rid
 	}
 	if rep.Software != nil {
 		d.Software = make([]serverapi.SoftwareSummary, 0, len(rep.Software))
@@ -633,12 +569,6 @@ func (h *Handler) policy(w http.ResponseWriter, r *http.Request) {
 				p.EdgeExtensionID = edgeExtID
 			}
 		}
-		if c.status == "active" && h.OfferRemoteRelay != nil {
-			if relay := h.OfferRemoteRelay(r.Context(), c.id.TenantID, c.id.DeviceID); relay != nil &&
-				strings.TrimSpace(relay.RelayHost) != "" && strings.TrimSpace(relay.RelayPublicKey) != "" {
-				p.RemoteRelay = relay
-			}
-		}
 	}
 	// A pending device (waiting for admin approval) gets no modules.
 
@@ -672,21 +602,4 @@ func computePolicyETag(p Policy) string {
 // removal, zero-width removal, and UTF-8 rune-safe length capping).
 func clean(s string, max int) string {
 	return sanitize.Clean(s, max)
-}
-
-// sanitizeRemoteDesktopID accepts only a clean RustDesk client ID (6 to 32 ASCII
-// alphanumeric characters). Anything else is dropped so untrusted input cannot
-// inject whitespace, control chars, or unexpected tokens.
-func sanitizeRemoteDesktopID(raw string) string {
-	s := strings.TrimSpace(clean(raw, 32))
-	if len(s) < 6 || len(s) > 32 {
-		return ""
-	}
-	for i := 0; i < len(s); i++ {
-		c := s[i]
-		if !((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z')) {
-			return ""
-		}
-	}
-	return s
 }

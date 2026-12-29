@@ -32,7 +32,7 @@ Remote access tools are among the most attacked software in the world. In 2024 a
 
 ## 4. Studying existing tools (clean room, CLEAN_ROOM.md)
 
-Read for design ideas only, no code copied: RustDesk (AGPL), MeshCentral (Apache 2.0), Apache Guacamole (Apache 2.0). A WebRTC library (Go, pion/webrtc, MIT) can be used as a dependency after the supply chain checks in SUPPLY_CHAIN.md.
+Read for design ideas only, no code copied: MeshCentral (Apache 2.0), Apache Guacamole (Apache 2.0). A WebRTC library (Go, pion/webrtc, MIT) can be used as a dependency after the supply chain checks in SUPPLY_CHAIN.md.
 
 ## 5. Phasing
 

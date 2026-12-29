@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,6 +37,7 @@ import (
 	"github.com/ruru-security/ruru/internal/ipc"
 	"github.com/ruru-security/ruru/internal/posture"
 	"github.com/ruru-security/ruru/internal/shield"
+	"github.com/ruru-security/ruru/internal/signedcmd"
 )
 
 const (
@@ -231,9 +233,7 @@ func BootstrapAndStartSync(ctx context.Context, cfg SyncConfig) (*AgentSyncRunne
 	}
 	runner.ownerKeyApprover = newOwnerKeyApprover(id, cfg.DataDir, client, cfg.StatusCache, cfg.Now)
 	runner.remoteDesktop = remotedesktop.NewManager(remotedesktop.Config{
-		ConfigPath: filepath.Join(cfg.DataDir, "rustdesk", "RustDesk2.toml"),
-		Runner:     remotedesktop.BinaryRunner{BinaryPath: `C:\Program Files\RustDesk\rustdesk.exe`},
-		Now:        cfg.Now,
+		Now: cfg.Now,
 	})
 	if cfg.StatusCache != nil {
 		cfg.StatusCache.SetRemoteDesktopProvider(runner.remoteDesktop.LocalIPCStatus)
@@ -263,6 +263,35 @@ func (r *AgentSyncRunner) RemoteDesktopActions() ipc.RemoteDesktopActions {
 		return nil
 	}
 	return r.remoteDesktop
+}
+
+// launchRemoteSession starts a verified remote.session.start session in the
+// background using the agent's existing outbound mTLS TLS configuration.
+func (r *AgentSyncRunner) launchRemoteSession(params signedcmd.RemoteSessionStartParams) error {
+	if r == nil || r.remoteDesktop == nil {
+		return errors.New("remote desktop manager is not initialised")
+	}
+	var tlsCfg *tls.Config
+	if r.httpClient != nil {
+		if tr, ok := r.httpClient.Transport.(*http.Transport); ok && tr.TLSClientConfig != nil {
+			tlsCfg = tr.TLSClientConfig.Clone()
+		}
+	}
+	req := remotedesktop.SessionRequest{
+		SessionID:      params.SessionID,
+		SessionKey:     params.SessionKey,
+		Mode:           params.Mode,
+		TechnicianName: params.TechnicianName,
+		ClientName:     params.ClientName,
+		ServerBase:     r.serverBase,
+		TLSConfig:      tlsCfg,
+	}
+	go func() {
+		if err := r.remoteDesktop.RunSession(context.Background(), req); err != nil && r.cfg.OnError != nil {
+			r.cfg.OnError(fmt.Errorf("remote desktop session: %w", err))
+		}
+	}()
+	return nil
 }
 
 // Identity returns the enrolled agent identity.
@@ -333,23 +362,8 @@ func (r *AgentSyncRunner) applyPolicy(ctx context.Context, pol report.Policy) er
 		if r.loop != nil && r.loop.Client != nil {
 			cmdCli = r.loop.Client
 		}
-		if _, err := processSignedCommands(ctx, pol, r.id, r.cfg.DataDir, cmdCli, actions.FirewallExecutor{}, r.cfg.Now(), r.cfg.StatusCache); err != nil && r.cfg.OnError != nil {
+		if _, err := processSignedCommands(ctx, pol, r.id, r.cfg.DataDir, cmdCli, actions.FirewallExecutor{}, r.cfg.Now(), r.cfg.StatusCache, r.launchRemoteSession); err != nil && r.cfg.OnError != nil {
 			r.cfg.OnError(fmt.Errorf("signed commands: %w", err))
-		}
-	}
-	// Verify signed remote relay policy before writing RustDesk client config
-	// and rotate the local 10-minute OTP (exposed strictly over local IPC).
-	if r.remoteDesktop != nil {
-		if pol.RemoteRelay != nil && strings.TrimSpace(pol.RemoteRelay.RelayHost) != "" && strings.TrimSpace(pol.RemoteRelay.RelayPublicKey) != "" {
-			var tid, did string
-			if r.id != nil {
-				tid, did = r.id.TenantID, r.id.DeviceID
-			}
-			if err := r.remoteDesktop.ApplySignedRelayPolicy(ctx, tid, did, pol.RemoteRelay.RelayHost, pol.RemoteRelay.RelayPublicKey, pol.RemoteRelay.SignedEnvelope); err != nil && r.cfg.OnError != nil {
-				r.cfg.OnError(fmt.Errorf("remote desktop relay config: %w", err))
-			}
-		} else {
-			_, _ = r.remoteDesktop.RotateOTPIfDue(ctx)
 		}
 	}
 	// Update settings engine with USB exceptions from policy
@@ -625,11 +639,6 @@ func (r *AgentSyncRunner) collectReport(ctx context.Context) (report.Report, err
 		rep.PendingUpdateItems = cachedUpdates
 		rep.PendingUpdates = len(cachedUpdates)
 	}
-	// Report only the RustDesk Remote ID to the server; the rotating OTP stays strictly on local IPC.
-	if r.remoteDesktop != nil {
-		rep.RemoteDesktopID = r.remoteDesktop.RemoteID()
-	}
-
 	// Read recent Microsoft Defender Operational log detections & history (Item 2/5/8).
 	lCtx, lCancel := context.WithTimeout(ctx, 5*time.Second)
 	if logSnap, err := shield.ReadDefenderOperationalLog(lCtx); err == nil {

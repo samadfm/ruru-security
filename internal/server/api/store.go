@@ -872,8 +872,6 @@ type Store interface {
 	CreateRemoteSession(ctx context.Context, sess RemoteSession) (RemoteSession, error)
 	ListRemoteSessions(ctx context.Context, clientID, deviceID string, limit int) ([]RemoteSession, error)
 	EndRemoteSession(ctx context.Context, clientID, sessionID, endReason string, endedAt time.Time) (RemoteSession, error)
-	GetRemoteRelaySettings(ctx context.Context, clientID string) (RemoteRelaySettings, error)
-	UpsertRemoteRelaySettings(ctx context.Context, cfg RemoteRelaySettings) (RemoteRelaySettings, error)
 }
 
 // MemStore is a thread-safe in-memory implementation of Store used for tests
@@ -1006,9 +1004,8 @@ type MemStore struct {
 	pwnedPasswordUpdatedBy  string
 
 	// B-100 Remote sessions
-	remoteOTPs     map[string]memRemoteOTP        // clientID:deviceID -> memRemoteOTP
-	remoteSessions map[string]RemoteSession       // sessionID -> RemoteSession
-	remoteRelays   map[string]RemoteRelaySettings // clientID -> RemoteRelaySettings
+	remoteOTPs     map[string]memRemoteOTP  // clientID:deviceID -> memRemoteOTP
+	remoteSessions map[string]RemoteSession // sessionID -> RemoteSession
 }
 
 type memRemoteOTP struct {
@@ -6327,37 +6324,4 @@ func (m *MemStore) EndRemoteSession(_ context.Context, clientID, sessionID, endR
 	s.EndReason = endReason
 	m.remoteSessions[sessionID] = s
 	return s, nil
-}
-
-// GetRemoteRelaySettings returns the configured remote desktop relay for a Client.
-func (m *MemStore) GetRemoteRelaySettings(_ context.Context, clientID string) (RemoteRelaySettings, error) {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	if _, ok := m.clients[clientID]; !ok {
-		return RemoteRelaySettings{}, ErrNotFound
-	}
-	cfg, ok := m.remoteRelays[clientID]
-	if !ok || strings.TrimSpace(cfg.RelayHost) == "" || strings.TrimSpace(cfg.RelayPublicKey) == "" {
-		return RemoteRelaySettings{}, ErrNotFound
-	}
-	cfg.Configured = true
-	return cfg, nil
-}
-
-// UpsertRemoteRelaySettings stores or updates the remote desktop relay for a Client.
-func (m *MemStore) UpsertRemoteRelaySettings(_ context.Context, cfg RemoteRelaySettings) (RemoteRelaySettings, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if _, ok := m.clients[cfg.TenantID]; !ok {
-		return RemoteRelaySettings{}, ErrNotFound
-	}
-	if m.remoteRelays == nil {
-		m.remoteRelays = make(map[string]RemoteRelaySettings)
-	}
-	if cfg.UpdatedAt.IsZero() {
-		cfg.UpdatedAt = time.Now().UTC()
-	}
-	cfg.Configured = true
-	m.remoteRelays[cfg.TenantID] = cfg
-	return cfg, nil
 }

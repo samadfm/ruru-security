@@ -364,7 +364,6 @@ export interface ApiDevice {
   defender: ApiDefenderSummary;
   disks?: ApiDiskSummary[];
   fixed_drives?: string[];
-  remote_desktop_id?: string;
   software?: ApiSoftwareSummary[];
   modules: Record<string, boolean>;
   pending_updates: number;
@@ -374,28 +373,22 @@ export interface ApiDevice {
   owner_key_approval_pending?: boolean;
 }
 
-export interface ApiRemoteRelaySettings {
-  tenant_id: string;
-  relay_host: string;
-  relay_public_key: string;
-  configured: boolean;
-  updated_by?: string;
-  updated_at?: string;
-}
-
 export interface ApiRemoteSession {
   id: string;
   tenant_id: string;
   device_id: string;
   admin_id: string;
-  admin_email: string;
+  admin_email?: string;
   mode: string;
-  status: string;
+  status?: string;
   started_at: string;
+  expires_at?: string;
+  session_key?: string;
+  command_id?: string;
+  challenge_b64url?: string;
+  command_envelope?: ApiSignedCommand['envelope'];
   ended_at?: string;
   end_reason?: string;
-  remote_desktop_id?: string;
-  relay_host?: string;
 }
 
 export interface ApiPendingUpdateItem {
@@ -3879,34 +3872,9 @@ export const ruruApi = {
       }
     );
   },
-  getRemoteRelaySettings: (clientId: string) =>
-    apiGet<ApiRemoteRelaySettings>(
-      `/api/v1/clients/${encodeURIComponent(clientId)}/remote/relay`
-    ),
-  saveRemoteRelaySettings: async (
-    clientId: string,
-    payload: { relay_host: string; relay_public_key: string }
-  ) => {
-    const relayHost = payload.relay_host.trim().toLowerCase();
-    const relayKey = payload.relay_public_key.trim();
-    const keyHash = await sha256Hex(relayKey);
-    const stepup = await performPasskeyStepUp('remote.relay.update', {
-      client_id: clientId,
-      relay_host: relayHost,
-      relay_public_key_sha256: keyHash,
-    });
-    return apiPut<ApiRemoteRelaySettings>(
-      `/api/v1/clients/${encodeURIComponent(clientId)}/remote/relay`,
-      {
-        relay_host: relayHost,
-        relay_public_key: relayKey,
-        stepup,
-      }
-    );
-  },
   listRemoteSessions: (clientId: string, deviceId: string) =>
     apiGet<{ sessions: ApiRemoteSession[] }>(
-      `/api/v1/clients/${encodeURIComponent(clientId)}/remote/sessions?device_id=${encodeURIComponent(deviceId)}`
+      `/api/v1/clients/${encodeURIComponent(clientId)}/remote-sessions?device_id=${encodeURIComponent(deviceId)}`
     ),
   createRemoteSession: async (
     clientId: string,
@@ -3918,7 +3886,7 @@ export const ruruApi = {
       mode: payload.mode,
     });
     return apiPost<ApiRemoteSession>(
-      `/api/v1/clients/${encodeURIComponent(clientId)}/remote/sessions`,
+      `/api/v1/clients/${encodeURIComponent(clientId)}/remote-sessions`,
       {
         device_id: payload.device_id,
         mode: payload.mode,
@@ -3928,7 +3896,7 @@ export const ruruApi = {
   },
   endRemoteSession: (clientId: string, sessionId: string, endReason = 'ended_by_admin') =>
     apiPost<ApiRemoteSession>(
-      `/api/v1/clients/${encodeURIComponent(clientId)}/remote/sessions/${encodeURIComponent(sessionId)}/end`,
+      `/api/v1/clients/${encodeURIComponent(clientId)}/remote-sessions/${encodeURIComponent(sessionId)}/end`,
       { end_reason: endReason }
     ),
 

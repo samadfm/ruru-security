@@ -40,6 +40,21 @@
     type InstalledProgram,
   } from '../lib/software';
   import { commandStatusLabel, commandRefusalHint } from '../lib/commandResult';
+  import {
+    MSG_FRAME,
+    MSG_SESSION_STATUS,
+    STATUS_ACCEPTED,
+    STATUS_AWAITING_CONSENT,
+    STATUS_DENIED,
+    STATUS_ENDED,
+    decodeRemoteFrame,
+    decodeRemoteStatus,
+    domKeyToWindowsVK,
+    encodeKeyEvent,
+    encodeMouseButton,
+    encodeMouseMove,
+    encodeMouseWheel,
+  } from '../lib/remoteProtocol';
 
   interface Props {
     clientId: string;
@@ -94,9 +109,6 @@
   // Client feature flags (installation flag + Client override via server)
   let remoteDesktopEnabled = $state(false);
   let bitlockerControlEnabled = $state(false);
-  let remoteRelayConfigured = $state(false);
-  let remoteRelayHost = $state('');
-  let loadingRemoteRelay = $state(false);
   let remoteSessions = $state<ApiRemoteSession[]>([]);
   let loadingRemoteSessions = $state(false);
   let remoteSessionMode = $state<'attended' | 'unattended'>('attended');
@@ -105,6 +117,12 @@
   let activeRemoteSession = $state<ApiRemoteSession | null>(null);
   let remoteSessionErr = $state('');
   let remoteSessionNotice = $state('');
+  let remoteWs = $state<WebSocket | null>(null);
+  let remoteCanvas = $state<HTMLCanvasElement | null>(null);
+  let remoteViewerStatus = $state<'idle' | 'connecting' | 'awaiting_consent' | 'connected' | 'denied' | 'ended'>('idle');
+  let remoteScreenWidth = $state(0);
+  let remoteScreenHeight = $state(0);
+  let lastPointerMoveAt = 0;
 
   // Per-drive BitLocker enable / disable state
   let bitlockerActionBusy = $state('');
@@ -263,29 +281,169 @@
 
   async function loadRemoteSessions(): Promise<void> {
     loadingRemoteSessions = true;
-    loadingRemoteRelay = true;
     remoteSessionErr = '';
     try {
-      const [relayRes, sessRes] = await Promise.all([
-        ruruApi.getRemoteRelaySettings(clientId).catch(() => null),
-        ruruApi.listRemoteSessions(clientId, device.id),
-      ]);
-      remoteRelayConfigured = Boolean(relayRes?.configured && relayRes?.relay_host);
-      remoteRelayHost = relayRes?.relay_host ?? '';
+      const sessRes = await ruruApi.listRemoteSessions(clientId, device.id);
       remoteSessions = sessRes.sessions ?? [];
     } catch (e) {
       remoteSessionErr = e instanceof Error ? e.message : 'Failed to load remote sessions';
     } finally {
       loadingRemoteSessions = false;
-      loadingRemoteRelay = false;
     }
+  }
+
+  function closeRemoteSocket(): void {
+    if (remoteWs) {
+      try {
+        remoteWs.close(1000, 'session ended');
+      } catch {
+        // ignore close errors
+      }
+      remoteWs = null;
+    }
+  }
+
+  function remotePointerCoords(e: PointerEvent): { x: number; y: number } | null {
+    if (!remoteCanvas || remoteScreenWidth <= 0 || remoteScreenHeight <= 0) return null;
+    const rect = remoteCanvas.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    const x = Math.round(((e.clientX - rect.left) / rect.width) * remoteScreenWidth);
+    const y = Math.round(((e.clientY - rect.top) / rect.height) * remoteScreenHeight);
+    return {
+      x: Math.max(0, Math.min(remoteScreenWidth - 1, x)),
+      y: Math.max(0, Math.min(remoteScreenHeight - 1, y)),
+    };
+  }
+
+  function sendRemoteBinary(payload: Uint8Array<ArrayBuffer>): void {
+    if (remoteWs && remoteWs.readyState === WebSocket.OPEN && remoteViewerStatus === 'connected') {
+      remoteWs.send(payload);
+    }
+  }
+
+  function handleRemotePointerMove(e: PointerEvent): void {
+    const now = performance.now();
+    if (now - lastPointerMoveAt < 33) return;
+    lastPointerMoveAt = now;
+    const pt = remotePointerCoords(e);
+    if (pt) sendRemoteBinary(encodeMouseMove(pt.x, pt.y));
+  }
+
+  function handleRemotePointerDown(e: PointerEvent): void {
+    remoteCanvas?.focus();
+    const pt = remotePointerCoords(e);
+    if (pt) sendRemoteBinary(encodeMouseButton(e.button, true, pt.x, pt.y));
+  }
+
+  function handleRemotePointerUp(e: PointerEvent): void {
+    const pt = remotePointerCoords(e);
+    if (pt) sendRemoteBinary(encodeMouseButton(e.button, false, pt.x, pt.y));
+  }
+
+  function handleRemoteWheel(e: WheelEvent): void {
+    e.preventDefault();
+    const dx = e.deltaX === 0 ? 0 : e.deltaX > 0 ? 1 : -1;
+    const dy = e.deltaY === 0 ? 0 : e.deltaY < 0 ? 1 : -1;
+    sendRemoteBinary(encodeMouseWheel(dx, dy));
+  }
+
+  function handleRemoteKeyDown(e: KeyboardEvent): void {
+    if (remoteViewerStatus !== 'connected') return;
+    const vk = domKeyToWindowsVK(e);
+    if (vk > 0) {
+      e.preventDefault();
+      sendRemoteBinary(encodeKeyEvent(vk, true));
+    }
+  }
+
+  function handleRemoteKeyUp(e: KeyboardEvent): void {
+    if (remoteViewerStatus !== 'connected') return;
+    const vk = domKeyToWindowsVK(e);
+    if (vk > 0) {
+      e.preventDefault();
+      sendRemoteBinary(encodeKeyEvent(vk, false));
+    }
+  }
+
+  async function drawRemoteTiles(buf: ArrayBuffer): Promise<void> {
+    const frame = decodeRemoteFrame(buf);
+    if (!frame || !remoteCanvas) return;
+    if (remoteCanvas.width !== frame.width || remoteCanvas.height !== frame.height) {
+      remoteCanvas.width = frame.width;
+      remoteCanvas.height = frame.height;
+      remoteScreenWidth = frame.width;
+      remoteScreenHeight = frame.height;
+    }
+    const ctx2d = remoteCanvas.getContext('2d');
+    if (!ctx2d) return;
+    for (const tile of frame.tiles) {
+      const blob = new Blob([new Uint8Array(tile.jpeg)], { type: 'image/jpeg' });
+      const bmp = await createImageBitmap(blob);
+      ctx2d.drawImage(bmp, tile.x, tile.y, tile.w, tile.h);
+      bmp.close();
+    }
+  }
+
+  function connectRemoteViewer(sessionId: string): void {
+    closeRemoteSocket();
+    remoteViewerStatus = 'connecting';
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${window.location.host}/api/v1/clients/${encodeURIComponent(clientId)}/remote-sessions/${encodeURIComponent(sessionId)}/ws`;
+    const ws = new WebSocket(wsUrl);
+    ws.binaryType = 'arraybuffer';
+    remoteWs = ws;
+
+    ws.onmessage = (ev: MessageEvent) => {
+      if (!(ev.data instanceof ArrayBuffer) || ev.data.byteLength === 0) return;
+      const msgType = new DataView(ev.data).getUint8(0);
+      if (msgType === MSG_SESSION_STATUS) {
+        const st = decodeRemoteStatus(ev.data);
+        if (st === STATUS_AWAITING_CONSENT) {
+          remoteViewerStatus = 'awaiting_consent';
+          remoteSessionNotice = 'Waiting for the user at the device to accept the remote session.';
+        } else if (st === STATUS_ACCEPTED) {
+          remoteViewerStatus = 'connected';
+          remoteSessionErr = '';
+          remoteSessionNotice = 'Connected to remote desktop.';
+        } else if (st === STATUS_DENIED) {
+          remoteViewerStatus = 'denied';
+          remoteSessionNotice = '';
+          remoteSessionErr = 'The user at the device denied the remote desktop request.';
+          closeRemoteSocket();
+        } else if (st === STATUS_ENDED) {
+          remoteViewerStatus = 'ended';
+          remoteSessionNotice = 'Remote session ended.';
+          closeRemoteSocket();
+        }
+        return;
+      }
+      if (msgType === MSG_FRAME) {
+        remoteViewerStatus = 'connected';
+        void drawRemoteTiles(ev.data);
+      }
+    };
+
+    ws.onerror = () => {
+      if (remoteViewerStatus !== 'denied' && remoteViewerStatus !== 'ended') {
+        remoteSessionErr = 'Remote desktop connection closed unexpectedly.';
+      }
+    };
+
+    ws.onclose = () => {
+      if (remoteWs === ws) {
+        remoteWs = null;
+      }
+      if (remoteViewerStatus === 'connected' || remoteViewerStatus === 'connecting' || remoteViewerStatus === 'awaiting_consent') {
+        remoteViewerStatus = 'ended';
+      }
+    };
   }
 
   async function startRemoteSession(): Promise<void> {
     remoteSessionErr = '';
     remoteSessionNotice = '';
-    if (!remoteRelayConfigured) {
-      remoteSessionErr = 'No remote desktop relay is configured for your Company. An Owner or MSP admin must configure the relay host and public key before starting a session.';
+    if (!device.online) {
+      remoteSessionErr = 'This device is offline. Bring it online before starting a remote desktop session.';
       return;
     }
     startingRemoteSession = true;
@@ -294,14 +452,12 @@
         device_id: device.id,
         mode: remoteSessionMode,
       });
-      activeRemoteSession = created;
-      const rid = (created.remote_desktop_id || device.remote_desktop_id || '').trim();
-      const host = (created.relay_host || remoteRelayHost || '').trim();
-      if (rid) {
-        remoteSessionNotice = `Session recorded and audited. Type Remote ID ${rid} into your RustDesk viewer (relay: ${host}) and ask the user for the rotating one time password shown in their Ruru tray.`;
-      } else {
-        remoteSessionNotice = `Session recorded and audited (relay: ${host}). This computer has not reported a RustDesk Remote ID yet; ask the user to open the Ruru tray to read their Remote ID and one time password.`;
+      if (created.command_id && created.challenge_b64url && created.command_envelope) {
+        await coSignPendingCommand(clientId, created.command_id, created.challenge_b64url, created.command_envelope);
       }
+      activeRemoteSession = created;
+      remoteSessionNotice = 'Connecting to remote desktop session…';
+      connectRemoteViewer(created.id);
       await loadRemoteSessions();
     } catch (e) {
       remoteSessionErr = e instanceof Error ? e.message : 'Could not start remote session';
@@ -313,6 +469,8 @@
   async function endRemoteSession(sessionId: string): Promise<void> {
     remoteSessionErr = '';
     endingRemoteSessionId = sessionId;
+    closeRemoteSocket();
+    remoteViewerStatus = 'ended';
     try {
       await ruruApi.endRemoteSession(clientId, sessionId, 'ended_by_admin');
       if (activeRemoteSession?.id === sessionId) {
@@ -375,11 +533,16 @@
     }
   });
 
-  // Load remote sessions when Remote desktop tab becomes active
+  // Load remote sessions when Remote desktop tab becomes active, and close WS on teardown.
   $effect(() => {
     if (activeTab === 'remote-desktop' && remoteDesktopEnabled) {
       void loadRemoteSessions();
     }
+    return () => {
+      if (activeTab !== 'remote-desktop') {
+        closeRemoteSocket();
+      }
+    };
   });
 
   // Load ransomware restore data when tab becomes active
@@ -2280,19 +2443,10 @@
       <div class="glass-notice glass-notice--warning" style="margin-top: var(--glass-space-3)">
         Remote desktop is switched off for your Company. A Client owner can turn it on in Client features.
       </div>
-    {:else if loadingRemoteRelay}
-      <Skeleton lines={3} label="Checking remote desktop relay settings" />
-    {:else if !remoteRelayConfigured}
-      <div class="glass-notice glass-notice--warning" role="status" style="margin-top: var(--glass-space-3)">
-        No remote desktop relay is configured for your Company. An Owner or MSP admin must configure the self hosted RustDesk relay host and public key before a session can be started.
-      </div>
     {:else}
-      <div class="meta-line">
-        Self hosted relay: <strong>{remoteRelayHost}</strong>. Starting a session requires passkey confirmation and writes an audit record. The rotating one time password stays on the user's computer in the Ruru tray and is never sent to this server.
-      </div>
-      {#if device.remote_desktop_id}
-        <div class="meta-line" style="margin-top: var(--glass-space-2)">
-          Reported Remote ID: <code>{device.remote_desktop_id}</code>
+      {#if !device.online}
+        <div class="glass-notice glass-notice--warning" role="status" style="margin-top: var(--glass-space-3)">
+          This device is offline. Bring it online before starting a remote desktop session.
         </div>
       {/if}
       <div class="device-actions" style="margin-top: var(--glass-space-3)">
@@ -2313,10 +2467,10 @@
       </div>
       <div style="margin-top: var(--glass-space-3)">
         <Button
-          disabled={!device.online || startingRemoteSession || !remoteRelayConfigured}
+          disabled={!device.online || startingRemoteSession}
           onclick={() => void startRemoteSession()}
         >
-          {startingRemoteSession ? 'Starting…' : 'Start remote session'}
+          {startingRemoteSession ? 'Starting…' : 'Start session'}
         </Button>
         {#if activeRemoteSession && !activeRemoteSession.ended_at}
           <Button
@@ -2328,17 +2482,43 @@
           </Button>
         {/if}
       </div>
-      {#if activeRemoteSession}
-        <div class="glass-notice" role="status" style="margin-top: var(--glass-space-3)">
-          <div><strong>Remote ID to type in viewer:</strong> <code>{activeRemoteSession.remote_desktop_id || device.remote_desktop_id || 'Not reported yet (read from Ruru tray)'}</code></div>
-          <div><strong>Relay host:</strong> <code>{activeRemoteSession.relay_host || remoteRelayHost}</code></div>
-        </div>
-      {/if}
       {#if remoteSessionNotice}
         <div class="glass-notice" role="status" style="margin-top: var(--glass-space-3)">{remoteSessionNotice}</div>
       {/if}
       {#if remoteSessionErr}
         <div class="glass-notice glass-notice--warning" role="alert" style="margin-top: var(--glass-space-3)">{remoteSessionErr}</div>
+      {/if}
+      {#if activeRemoteSession && remoteViewerStatus !== 'idle'}
+        <div class="remote-viewer-panel">
+          <div class="remote-viewer-bar">
+            <span class="meta-line">
+              {#if remoteViewerStatus === 'connecting'}
+                Connecting to device…
+              {:else if remoteViewerStatus === 'awaiting_consent'}
+                Waiting for user consent on device…
+              {:else if remoteViewerStatus === 'connected'}
+                Connected ({remoteScreenWidth > 0 ? `${remoteScreenWidth} × ${remoteScreenHeight}` : 'awaiting first frame'})
+              {:else if remoteViewerStatus === 'denied'}
+                Request denied by user
+              {:else}
+                Session ended
+              {/if}
+            </span>
+          </div>
+          <canvas
+            bind:this={remoteCanvas}
+            class="remote-viewer-canvas"
+            tabindex="0"
+            aria-label="Remote desktop screen"
+            onpointermove={handleRemotePointerMove}
+            onpointerdown={handleRemotePointerDown}
+            onpointerup={handleRemotePointerUp}
+            onwheel={handleRemoteWheel}
+            oncontextmenu={(e) => e.preventDefault()}
+            onkeydown={handleRemoteKeyDown}
+            onkeyup={handleRemoteKeyUp}
+          ></canvas>
+        </div>
       {/if}
       <h4 style="margin-top: var(--glass-space-4)">Past sessions</h4>
       {#if loadingRemoteSessions}
@@ -2525,5 +2705,36 @@
     margin: 0;
     max-height: 12rem;
     overflow: auto;
+  }
+
+  .remote-viewer-panel {
+    margin-top: var(--glass-space-3);
+    border: 1px solid var(--glass-border-subtle);
+    border-radius: var(--glass-radius-md);
+    background: var(--glass-surface-fill-dense);
+    overflow: hidden;
+  }
+
+  .remote-viewer-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--glass-space-2) var(--glass-space-3);
+    border-bottom: 1px solid var(--glass-border-subtle);
+    background: var(--glass-surface-fill);
+  }
+
+  .remote-viewer-canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    min-height: 240px;
+    background: var(--glass-bg-canvas);
+    cursor: crosshair;
+    outline: none;
+  }
+
+  .remote-viewer-canvas:focus-visible {
+    box-shadow: var(--glass-focus-ring);
   }
 </style>

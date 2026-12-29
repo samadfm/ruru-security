@@ -98,7 +98,6 @@ const (
 	StepUpActionScriptRun            = "script.run"
 	StepUpActionRemoteUnattended     = "remote.session.unattended"
 	StepUpActionDeviceRemoteSession  = "device.remote_session"
-	StepUpActionRemoteRelayUpdate    = "remote.relay.update"
 	// RMM remote background tools: destructive actions require passkey step-up.
 	StepUpActionProcessKill    = "process.kill"
 	StepUpActionServiceRestart = "service.restart"
@@ -136,12 +135,6 @@ type stepUpDeviceRemoteSessionV1 struct {
 	ClientID string `json:"client_id"`
 	DeviceID string `json:"device_id"`
 	Mode     string `json:"mode"`
-}
-
-type stepUpRemoteRelayUpdateV1 struct {
-	ClientID             string `json:"client_id"`
-	RelayHost            string `json:"relay_host"`
-	RelayPublicKeySHA256 string `json:"relay_public_key_sha256"`
 }
 
 type stepUpSiteDeleteV1 struct {
@@ -1565,30 +1558,6 @@ func buildServerStepUpTarget(actionType string, rawPayload json.RawMessage) (any
 			ClientID: cid,
 			DeviceID: did,
 			Mode:     mode,
-		}, nil
-	case StepUpActionRemoteRelayUpdate:
-		var p stepUpRemoteRelayUpdateV1
-		if err := decodeStrictRaw(rawPayload, &p); err != nil {
-			return nil, auth.ErrStepUpMismatch
-		}
-		cid := strings.TrimSpace(p.ClientID)
-		relayHost, err := ValidateRemoteRelayHost(p.RelayHost)
-		if cid == "" || err != nil {
-			return nil, auth.ErrStepUpMismatch
-		}
-		keySHA := strings.ToLower(strings.TrimSpace(p.RelayPublicKeySHA256))
-		if len(keySHA) != 64 {
-			return nil, auth.ErrStepUpMismatch
-		}
-		for _, c := range keySHA {
-			if !((c >= '0' && c <= '9') || (c >= 'a' && c <= 'f')) {
-				return nil, auth.ErrStepUpMismatch
-			}
-		}
-		return stepUpRemoteRelayUpdateV1{
-			ClientID:             cid,
-			RelayHost:            relayHost,
-			RelayPublicKeySHA256: keySHA,
 		}, nil
 	case StepUpActionHomeWindowsUpdateInstall:
 		return buildHomeWindowsUpdateInstallStepUpTarget(rawPayload)

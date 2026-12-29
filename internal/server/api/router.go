@@ -39,6 +39,7 @@ import (
 	serverenroll "github.com/ruru-security/ruru/internal/server/enroll"
 	"github.com/ruru-security/ruru/internal/server/exposure"
 	"github.com/ruru-security/ruru/internal/server/oidc"
+	"github.com/ruru-security/ruru/internal/server/remoterelay"
 	"github.com/ruru-security/ruru/internal/server/setup"
 	_ "golang.org/x/image/webp"
 )
@@ -307,6 +308,10 @@ type Dependencies struct {
 	// OwnerKeyApprovals stores short-lived, device-bound owner key approval requests
 	// shared between the console API and the mTLS agent API.
 	OwnerKeyApprovals *OwnerKeyApprovalStore
+
+	// RemoteRelay pairs console and agent WebSocket connections for built-in
+	// Ruru remote desktop sessions.
+	RemoteRelay *remoterelay.Hub
 }
 
 // RegisteredRoute describes 1 mounted REST API v1 route for security invariant tests.
@@ -328,6 +333,7 @@ type Server struct {
 	healthRules          []rules.Rule
 	oidcTransactionStore *oidc.BoundTransactionStore
 	ownerKeyApprovals    *OwnerKeyApprovalStore
+	remoteRelay          *remoterelay.Hub
 }
 
 // RegisteredRoutes returns a snapshot of every mounted API route in registration order.
@@ -373,12 +379,17 @@ func NewServer(deps Dependencies) (*Server, error) {
 	if ownerKeyApprovals == nil {
 		ownerKeyApprovals = NewOwnerKeyApprovalStore()
 	}
+	remoteRelay := deps.RemoteRelay
+	if remoteRelay == nil {
+		remoteRelay = remoterelay.NewHub(remoterelay.Config{Now: deps.Now})
+	}
 	s := &Server{
 		deps:                 deps,
 		mux:                  http.NewServeMux(),
 		healthRules:          healthRules,
 		oidcTransactionStore: oidcStore,
 		ownerKeyApprovals:    ownerKeyApprovals,
+		remoteRelay:          remoteRelay,
 	}
 	s.registerRoutes()
 	origins := s.effectiveAllowedOrigins()
@@ -1054,11 +1065,14 @@ func (s *Server) registerRoutes() {
 	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/scripts/executions", withSession, withClient(http.HandlerFunc(s.handleListScriptExecutions)))
 	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/devices/{deviceID}/scripts/executions", withSession, withClient(http.HandlerFunc(s.handleListDeviceScriptExecutions)))
 
-	// B-100 Remote access sessions (Client-scoped; requires passkey step-up and configured relay).
+	// B-100 Remote access sessions (Client-scoped; requires passkey step-up).
 	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/features", withSession, withClient(http.HandlerFunc(s.handleListClientFeatures)))
 	s.registerAuthed(http.MethodPut, "/api/v1/clients/{clientID}/features", withSession, withClient(http.HandlerFunc(s.handleSetClientFeature)))
-	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/remote/relay", withSession, withClient(http.HandlerFunc(s.handleGetRemoteRelaySettings)))
-	s.registerAuthed(http.MethodPut, "/api/v1/clients/{clientID}/remote/relay", withSession, withMSP(withClient(http.HandlerFunc(s.handleUpsertRemoteRelaySettings))))
+	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/remote-sessions", withSession, withClient(http.HandlerFunc(s.handleListRemoteSessions)))
+	s.registerAuthed(http.MethodPost, "/api/v1/clients/{clientID}/remote-sessions", withSession, withClient(http.HandlerFunc(s.handleCreateRemoteSession)))
+	s.registerAuthed(http.MethodPost, "/api/v1/clients/{clientID}/remote-sessions/{sessionID}/end", withSession, withClient(http.HandlerFunc(s.handleEndRemoteSession)))
+	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/remote-sessions/{sessionID}/ws", withSession, withClient(http.HandlerFunc(s.handleRemoteSessionConsoleWS)))
+	// Backwards-compatible route aliases for existing clients/tests.
 	s.registerAuthed(http.MethodGet, "/api/v1/clients/{clientID}/remote/sessions", withSession, withClient(http.HandlerFunc(s.handleListRemoteSessions)))
 	s.registerAuthed(http.MethodPost, "/api/v1/clients/{clientID}/remote/sessions", withSession, withClient(http.HandlerFunc(s.handleCreateRemoteSession)))
 	s.registerAuthed(http.MethodPost, "/api/v1/clients/{clientID}/remote/sessions/{sessionID}/end", withSession, withClient(http.HandlerFunc(s.handleEndRemoteSession)))
@@ -3707,6 +3721,9 @@ func (s *Server) handleRevokeDevice(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		writeError(w, http.StatusNotFound, "device not found")
 		return
+	}
+	if s.remoteRelay != nil {
+		s.remoteRelay.RevokeDevice(target.ClientID, target.DeviceID, "device_revoked")
 	}
 	// Record who retired which device. The device is already revoked, so a
 	// failed audit write is logged and does not undo or hide the revoke.

@@ -18,23 +18,15 @@ func TestRemoteSessionStartWritesAuditEvent(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	srv, mem, authSvc, _, rp := setupRemoteRelayTestEnv(t)
+	srv, mem, authSvc, _, rp := setupRemoteSessionTestEnv(t)
 	owner, ownerKey, ownerToken, ownerCSRF := registerTestAdminWithPasskey(t, authSvc, rp, "owner-audit-start@example.com", auth.RoleOwner, nil, "")
 
 	client, err := mem.CreateClient(ctx, Client{Name: "Acme Ltd"})
 	if err != nil {
 		t.Fatalf("CreateClient: %v", err)
 	}
-	if _, err := mem.UpsertRemoteRelaySettings(ctx, RemoteRelaySettings{
-		TenantID:       client.ID,
-		RelayHost:      "relay.acme.nz:21116",
-		RelayPublicKey: "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789+=",
-		UpdatedBy:      owner.ID,
-	}); err != nil {
-		t.Fatalf("UpsertRemoteRelaySettings: %v", err)
-	}
 	deviceID := "22222222-2222-4222-8222-222222222222"
-	if err := mem.UpsertDevice(ctx, Device{ID: deviceID, TenantID: client.ID, Hostname: "REMOTE-PC", OSName: "Windows 11", Status: "active", RemoteDesktopID: "123456789"}); err != nil {
+	if err := mem.UpsertDevice(ctx, Device{ID: deviceID, TenantID: client.ID, Hostname: "REMOTE-PC", OSName: "Windows 11", Status: "active"}); err != nil {
 		t.Fatalf("UpsertDevice: %v", err)
 	}
 
@@ -91,23 +83,15 @@ func TestRemoteSessionEndWritesAuditEvent(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
-	srv, mem, authSvc, _, rp := setupRemoteRelayTestEnv(t)
+	srv, mem, authSvc, _, rp := setupRemoteSessionTestEnv(t)
 	owner, ownerKey, ownerToken, ownerCSRF := registerTestAdminWithPasskey(t, authSvc, rp, "owner-audit-end@example.com", auth.RoleOwner, nil, "")
 
 	client, err := mem.CreateClient(ctx, Client{Name: "Acme Ltd"})
 	if err != nil {
 		t.Fatalf("CreateClient: %v", err)
 	}
-	if _, err := mem.UpsertRemoteRelaySettings(ctx, RemoteRelaySettings{
-		TenantID:       client.ID,
-		RelayHost:      "relay.acme.nz:21116",
-		RelayPublicKey: "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789+=",
-		UpdatedBy:      owner.ID,
-	}); err != nil {
-		t.Fatalf("UpsertRemoteRelaySettings: %v", err)
-	}
 	deviceID := "33333333-3333-4333-8333-333333333333"
-	if err := mem.UpsertDevice(ctx, Device{ID: deviceID, TenantID: client.ID, Hostname: "REMOTE-PC", OSName: "Windows 11", Status: "active", RemoteDesktopID: "987654321"}); err != nil {
+	if err := mem.UpsertDevice(ctx, Device{ID: deviceID, TenantID: client.ID, Hostname: "REMOTE-PC", OSName: "Windows 11", Status: "active"}); err != nil {
 		t.Fatalf("UpsertDevice: %v", err)
 	}
 

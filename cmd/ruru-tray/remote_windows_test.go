@@ -13,10 +13,10 @@ import (
 func TestRemoteTrayConsentPromptAndHonestWording(t *testing.T) {
 	t.Parallel()
 
-	// Unconfigured message is plain and honest.
-	msg := remoteUnconfiguredMessage()
-	if !strings.Contains(strings.ToLower(msg), "no remote desktop relay is configured") {
-		t.Fatalf("unexpected unconfigured message: %q", msg)
+	// Idle message is plain and honest.
+	msg := remoteIdleMessage()
+	if !strings.Contains(strings.ToLower(msg), "no remote desktop session is active") {
+		t.Fatalf("unexpected idle message: %q", msg)
 	}
 
 	// Consent prompt includes both technician name and Client name.

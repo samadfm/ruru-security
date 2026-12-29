@@ -10,7 +10,6 @@
   import { Button, Badge, Card, EmptyState, InfoTip, Input, Modal, PageHeader, Select, Skeleton, Table, Tabs, Toggle } from '../lib/ui';
   import ClientProfileSettings from '../components/client/ClientProfileSettings.svelte';
   import ClientFeaturesSettings from '../components/client/ClientFeaturesSettings.svelte';
-  import ClientRemoteRelaySettings from '../components/client/ClientRemoteRelaySettings.svelte';
   import ClientSitesSettings from '../components/client/ClientSitesSettings.svelte';
   import ClientRecipientsSettings from '../components/client/ClientRecipientsSettings.svelte';
   import ClientEmailSettings from '../components/client/ClientEmailSettings.svelte';
@@ -75,7 +74,7 @@
 
 
 
-  type SettingsTab = 'profile' | 'sites' | 'recipients' | 'email' | 'reports' | 'exposure' | 'email-connectors' | 'privacy' | 'users' | 'web-filtering-profiles' | 'features' | 'remote-relay';
+  type SettingsTab = 'profile' | 'sites' | 'recipients' | 'email' | 'reports' | 'exposure' | 'email-connectors' | 'privacy' | 'users' | 'web-filtering-profiles' | 'features';
   let activeSettingsTab = $state<SettingsTab>('profile');
 
   const openAlerts = $derived(alerts.filter((a) => !a.acknowledged));
@@ -591,7 +590,6 @@
           { id: 'users', label: 'Users and sign in' },
           ...(!isSingleCompany ? [{ id: 'web-filtering-profiles', label: 'Web filtering profiles' }] : []),
           { id: 'features', label: 'Features' },
-          { id: 'remote-relay', label: 'Remote desktop relay' },
         ]}
         active={activeSettingsTab}
         onchange={(id) => selectSettingsTab(id as SettingsTab)}
@@ -1307,8 +1305,6 @@
     />
   {:else if activeSettingsTab === 'features'}
     <ClientFeaturesSettings clientId={client.id} {currentAdmin} />
-  {:else if activeSettingsTab === 'remote-relay'}
-    <ClientRemoteRelaySettings clientId={client.id} {currentAdmin} />
   {:else if activeSettingsTab === 'web-filtering-profiles'}
     <div class="settings-tab-wrapper">
       <KidsProfilesPage

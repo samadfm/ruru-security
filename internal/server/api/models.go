@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/ruru-security/ruru/internal/approval"
+	"github.com/ruru-security/ruru/internal/signedcmd"
 )
 
 // DefaultRecommendedModules returns the ADR-034 opt-out module map where all
@@ -82,30 +83,22 @@ type Client struct {
 	RemoteUnattendedAllowed bool `json:"remote_unattended_allowed"`
 }
 
-// RemoteRelaySettings stores the self-hosted RustDesk OSS relay host and pinned
-// public key for a Client.
-type RemoteRelaySettings struct {
-	TenantID       string    `json:"tenant_id"`
-	RelayHost      string    `json:"relay_host"`
-	RelayPublicKey string    `json:"relay_public_key"`
-	Configured     bool      `json:"configured"`
-	UpdatedBy      string    `json:"updated_by,omitempty"`
-	UpdatedAt      time.Time `json:"updated_at,omitempty"`
-}
-
 // RemoteSession represents a remote access session record (B-100).
 type RemoteSession struct {
-	ID              string     `json:"id"`
-	TenantID        string     `json:"tenant_id"`
-	DeviceID        string     `json:"device_id"`
-	AdminID         string     `json:"admin_id"`
-	Mode            string     `json:"mode"`
-	StartedAt       time.Time  `json:"started_at"`
-	EndedAt         *time.Time `json:"ended_at,omitempty"`
-	EndReason       string     `json:"end_reason,omitempty"`
-	ViewerIP        string     `json:"viewer_ip,omitempty"`
-	RemoteDesktopID string     `json:"remote_desktop_id,omitempty"`
-	RelayHost       string     `json:"relay_host,omitempty"`
+	ID              string              `json:"id"`
+	TenantID        string              `json:"tenant_id"`
+	DeviceID        string              `json:"device_id"`
+	AdminID         string              `json:"admin_id"`
+	Mode            string              `json:"mode"`
+	StartedAt       time.Time           `json:"started_at"`
+	ExpiresAt       *time.Time          `json:"expires_at,omitempty"`
+	SessionKey      string              `json:"session_key,omitempty"`
+	CommandID       string              `json:"command_id,omitempty"`
+	ChallengeB64URL string              `json:"challenge_b64url,omitempty"`
+	CommandEnvelope *signedcmd.Envelope `json:"command_envelope,omitempty"`
+	EndedAt         *time.Time          `json:"ended_at,omitempty"`
+	EndReason       string              `json:"end_reason,omitempty"`
+	ViewerIP        string              `json:"viewer_ip,omitempty"`
 }
 
 // HomeCustomer represents a Home edition tenant (family) with aggregated info for the Home section.

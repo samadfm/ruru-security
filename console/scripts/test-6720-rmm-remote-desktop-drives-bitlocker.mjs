@@ -18,7 +18,7 @@ assert.match(apiSrc, /performPasskeyStepUp\('bitlocker\.disable'/);
 
 // 2. DeviceDetailPage has Remote desktop tab, RMM heading grouping, all fixed drives in Files, and Turn on / Turn off per BitLocker drive.
 assert.match(pageSrc, /id: 'remote-desktop', label: 'Remote desktop'/);
-assert.match(pageSrc, /Start remote session/);
+assert.match(pageSrc, /Start session/);
 assert.match(pageSrc, /A Client owner can turn it on in Client features/);
 assert.match(pageSrc, /<span class="meta-line">RMM<\/span>/);
 assert.match(pageSrc, /fixedDrives/);

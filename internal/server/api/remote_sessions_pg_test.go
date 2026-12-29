@@ -4,9 +4,7 @@ package api
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -190,41 +188,6 @@ func TestPgRemoteSessionsLifecycleStepUpAndIsolation(t *testing.T) {
 		return &auth.ActionStepUpProof{
 			StepUpID:  out.StepUpID,
 			Assertion: ownerKey.assert(t, out.Challenge, rp),
-		}
-	}
-
-	// Configure relay settings for clientA and clientB via owner API with passkey step-up.
-	const pgRelayHost = "relay.example.nz:21116"
-	const pgRelayKey = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789+="
-	pgKeySum := sha256.Sum256([]byte(pgRelayKey))
-	pgKeyHex := hex.EncodeToString(pgKeySum[:])
-	for _, cid := range []string{clientA.ID, clientB.ID} {
-		stepRec := doReq(ownerCookie, ownerCSRF, http.MethodPost, "/api/v1/auth/stepup/begin", map[string]any{
-			"action_type": StepUpActionRemoteRelayUpdate,
-			"payload": map[string]any{
-				"client_id":               cid,
-				"relay_host":              pgRelayHost,
-				"relay_public_key_sha256": pgKeyHex,
-			},
-		})
-		if stepRec.Code != http.StatusOK {
-			t.Fatalf("stepup/begin relay for %s: got %d (%s)", cid, stepRec.Code, stepRec.Body.String())
-		}
-		var stepOut struct {
-			StepUpID  string `json:"stepup_id"`
-			Challenge string `json:"challenge"`
-		}
-		_ = json.Unmarshal(stepRec.Body.Bytes(), &stepOut)
-		rec := doReq(ownerCookie, ownerCSRF, http.MethodPut, "/api/v1/clients/"+cid+"/remote/relay", map[string]any{
-			"relay_host":       pgRelayHost,
-			"relay_public_key": pgRelayKey,
-			"stepup": &auth.ActionStepUpProof{
-				StepUpID:  stepOut.StepUpID,
-				Assertion: ownerKey.assert(t, stepOut.Challenge, rp),
-			},
-		})
-		if rec.Code != http.StatusOK {
-			t.Fatalf("configure relay for %s: got %d (%s)", cid, rec.Code, rec.Body.String())
 		}
 	}
 

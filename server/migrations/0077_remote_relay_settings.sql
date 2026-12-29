@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
--- Remote desktop relay settings per Client (self-hosted RustDesk OSS hbbs/hbbr)
--- and agent-reported remote desktop ID on devices.
+-- Legacy remote desktop relay settings per Client (retained for backwards
+-- compatibility with existing data; no longer used by Ruru remote desktop).
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';

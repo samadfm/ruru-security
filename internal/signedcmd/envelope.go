@@ -57,6 +57,9 @@ const (
 	ActionBitLockerEnable = "bitlocker.enable"
 	// ActionBitLockerDisable turns BitLocker off for one fixed or system drive.
 	ActionBitLockerDisable = "bitlocker.disable"
+	// ActionRemoteSessionStart instructs an endpoint agent to join a server-relayed
+	// remote desktop session using the session_id and 256-bit session_key.
+	ActionRemoteSessionStart = "remote.session.start"
 )
 
 var allowedActions = map[string]bool{
@@ -84,6 +87,7 @@ var allowedActions = map[string]bool{
 	ActionFileBrowse:           true,
 	ActionBitLockerEnable:      true,
 	ActionBitLockerDisable:     true,
+	ActionRemoteSessionStart:   true,
 }
 
 // IsAllowedAction reports whether action is in the B-017 allowlist.
@@ -375,6 +379,10 @@ func ValidateEnvelope(e Envelope) error {
 		if _, ok := obj["path"].(string); !ok {
 			return errors.New("file.browse requires path string")
 		}
+	case ActionRemoteSessionStart:
+		if err := validateRemoteSessionStartParams(obj); err != nil {
+			return err
+		}
 	}
 	if e.BundleSHA256 != "" {
 		if len(e.BundleSHA256) != 64 {
@@ -467,6 +475,50 @@ func validateBitLockerEnableParams(obj map[string]any) error {
 	if v, ok := obj["recovery_key_escrow"]; ok {
 		if b, ok := v.(bool); !ok || !b {
 			return errors.New("bitlocker.enable always stores the recovery key and cannot turn that off")
+		}
+	}
+	return nil
+}
+
+// RemoteSessionStartParams holds the validated parameters for remote.session.start.
+type RemoteSessionStartParams struct {
+	SessionID      string `json:"session_id"`
+	SessionKey     string `json:"session_key"`
+	Mode           string `json:"mode,omitempty"`
+	TechnicianName string `json:"technician_name,omitempty"`
+	ClientName     string `json:"client_name,omitempty"`
+}
+
+func validateRemoteSessionStartParams(obj map[string]any) error {
+	sid, ok := obj["session_id"].(string)
+	if !ok || !isUUID(strings.TrimSpace(sid)) {
+		return errors.New("remote.session.start requires a valid session_id UUID")
+	}
+	key, ok := obj["session_key"].(string)
+	key = strings.TrimSpace(key)
+	if !ok || len(key) < 32 || len(key) > 128 {
+		return errors.New("remote.session.start requires session_key between 32 and 128 characters")
+	}
+	for i := 0; i < len(key); i++ {
+		c := key[i]
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+			return errors.New("remote.session.start session_key must be base64url")
+		}
+	}
+	if v, ok := obj["mode"]; ok {
+		mode, ok := v.(string)
+		if !ok || (mode != "" && mode != "attended" && mode != "unattended") {
+			return errors.New("remote.session.start mode must be attended or unattended")
+		}
+	}
+	if v, ok := obj["technician_name"]; ok {
+		if s, ok := v.(string); !ok || len(s) > 128 {
+			return errors.New("remote.session.start technician_name must be a string of at most 128 characters")
+		}
+	}
+	if v, ok := obj["client_name"]; ok {
+		if s, ok := v.(string); !ok || len(s) > 128 {
+			return errors.New("remote.session.start client_name must be a string of at most 128 characters")
 		}
 	}
 	return nil

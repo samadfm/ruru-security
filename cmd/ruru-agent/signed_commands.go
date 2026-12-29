@@ -56,6 +56,7 @@ func processSignedCommands(
 	fwExec actions.FirewallExecutor,
 	now time.Time,
 	statusCache *statusCache,
+	remoteLaunchers ...func(signedcmd.RemoteSessionStartParams) error,
 ) (executedAny bool, err error) {
 	if id == nil || dataDir == "" {
 		return false, nil
@@ -199,6 +200,12 @@ func processSignedCommands(
 			detail, execErr = executeBitLockerDisable(ctx, id, dataDir, vc.Envelope)
 		case signedcmd.ActionDiagBundle:
 			detail, execErr = executeDiagBundle(ctx, id, dataDir, vc.Envelope, client)
+		case signedcmd.ActionRemoteSessionStart:
+			var launcher func(signedcmd.RemoteSessionStartParams) error
+			if len(remoteLaunchers) > 0 {
+				launcher = remoteLaunchers[0]
+			}
+			detail, execErr = executeRemoteSessionStart(vc.Envelope, launcher)
 		default:
 			execErr = fmt.Errorf("action %q is not implemented on this agent version", vc.Envelope.Action)
 		}
@@ -1932,6 +1939,23 @@ func executeDiagBundle(ctx context.Context, id *state.Identity, dataDir string, 
 		return "", fmt.Errorf("write local bundle: %w", err)
 	}
 	return fmt.Sprintf("Diagnostic bundle written to %s (%d bytes)", outPath, len(zipData)), nil
+}
+
+// executeRemoteSessionStart parses a verified remote.session.start command and
+// hands it to the agent's remote desktop manager. Signature, expiry, and replay
+// checks have already been enforced by signedcmd.Verify before this runs.
+func executeRemoteSessionStart(env signedcmd.Envelope, launcher func(signedcmd.RemoteSessionStartParams) error) (string, error) {
+	if launcher == nil {
+		return "", errors.New("remote desktop session launcher is not configured")
+	}
+	var params signedcmd.RemoteSessionStartParams
+	if err := json.Unmarshal(env.Params, &params); err != nil {
+		return "", fmt.Errorf("invalid remote.session.start params: %w", err)
+	}
+	if err := launcher(params); err != nil {
+		return "", err
+	}
+	return "Remote desktop session started", nil
 }
 
 // isFeatureEnabledForAction checks if the feature flag required for the given action is enabled.

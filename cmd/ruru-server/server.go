@@ -3,9 +3,7 @@ package main
 
 import (
 	"context"
-	"crypto/ed25519"
 	"crypto/hmac"
-	"crypto/rand"
 	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
@@ -33,6 +31,7 @@ import (
 	"github.com/ruru-security/ruru/internal/server/mail"
 	"github.com/ruru-security/ruru/internal/server/masterkey"
 	"github.com/ruru-security/ruru/internal/server/oidc"
+	"github.com/ruru-security/ruru/internal/server/remoterelay"
 	"github.com/ruru-security/ruru/internal/server/setup"
 	serversync "github.com/ruru-security/ruru/internal/server/sync"
 	"github.com/ruru-security/ruru/internal/serverdb"
@@ -383,6 +382,7 @@ func NewRuntime(cfg Config) (*Runtime, error) {
 	}
 
 	ownerKeyApprovals := serverapi.NewOwnerKeyApprovalStore()
+	remoteRelayHub := remoterelay.NewHub(remoterelay.Config{Now: time.Now})
 	apiSrv, err := serverapi.NewServer(serverapi.Dependencies{
 		Version:                Version,
 		CanonicalOrigin:        canonicalOrigin,
@@ -459,6 +459,7 @@ func NewRuntime(cfg Config) (*Runtime, error) {
 			}, installName, toEmail, resetURL, expiresAt)
 		},
 		OwnerKeyApprovals: ownerKeyApprovals,
+		RemoteRelay:       remoteRelayHub,
 	})
 	if err != nil {
 		cleanupOnErr()
@@ -531,7 +532,6 @@ func NewRuntime(cfg Config) (*Runtime, error) {
 
 	heartbeats := serversync.NewHeartbeatStore(nil, serversync.HeartbeatConfig{})
 	rollbackTracker := serverapi.NewRollbackTracker()
-	_, policySignPriv, _ := ed25519.GenerateKey(rand.Reader)
 	agentAPIHandler := &agentapi.Handler{
 		Store: &agentStoreAdapter{
 			store:      apiStore,
@@ -539,27 +539,8 @@ func NewRuntime(cfg Config) (*Runtime, error) {
 			now:        time.Now,
 		},
 		Now:                  time.Now,
+		RemoteRelay:          remoteRelayHub,
 		OfferServerAddresses: effectiveAgentAddresses,
-		OfferRemoteRelay: func(ctx context.Context, tenantID, deviceID string) *agentapi.RemoteRelayPolicy {
-			tCtx := serverapi.WithAgentTenant(ctx, tenantID)
-			cfg, err := apiStore.GetRemoteRelaySettings(tCtx, tenantID)
-			if err != nil || !cfg.Configured {
-				return nil
-			}
-			// Only deliver relay settings when the Client has remote_desktop enabled.
-			if cfs, ok := apiStore.(serverapi.ClientFeatureStore); ok {
-				if ov, err := cfs.ListClientFeatureOverrides(tCtx, tenantID); err == nil {
-					if enabled, has := ov["remote_desktop"]; has && !enabled {
-						return nil
-					}
-				}
-			}
-			signed, err := agentapi.SignRemoteRelayPolicy("policy-ephemeral-v1", policySignPriv, tenantID, deviceID, cfg.RelayHost, cfg.RelayPublicKey)
-			if err != nil {
-				return nil
-			}
-			return signed
-		},
 		OfferPendingCommands: func(ctx context.Context, tenantID, deviceID string, now time.Time) []signedcmd.Envelope {
 			tCtx := serverapi.WithAgentTenant(ctx, tenantID)
 			cmds, err := apiStore.ListPendingDeviceCommands(tCtx, tenantID, deviceID, now)

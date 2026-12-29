@@ -36,9 +36,9 @@ func remoteScreenTitle() string {
 	return "Remote desktop"
 }
 
-// remoteUnconfiguredMessage returns honest text when no self-hosted relay is configured.
-func remoteUnconfiguredMessage() string {
-	return "No remote desktop relay is configured for this computer. Contact your IT administrator to set up remote support."
+// remoteIdleMessage returns plain text when no remote session is active.
+func remoteIdleMessage() string {
+	return "No remote desktop session is active on this computer."
 }
 
 // formatRemoteConsentMessage builds the plain-English attended session prompt
@@ -55,7 +55,7 @@ func formatRemoteConsentMessage(req *ipc.RemoteConsentRequest) string {
 	if client == "" {
 		client = "your organisation"
 	}
-	return fmt.Sprintf("%s from %s is requesting attended remote access to this computer. RustDesk requires both the one-time password and your click on Accept in the RustDesk prompt on screen. Choose Accept or Deny.", tech, client)
+	return fmt.Sprintf("%s from %s is requesting attended remote access to this computer. Choose Accept to allow or Deny to refuse.", tech, client)
 }
 
 // formatRemoteActiveMessage builds the banner text while a remote session is active.
@@ -156,8 +156,12 @@ func (a *trayApp) paintRemoteTab(hdc windows.Handle, st ipc.SystemStatus, x, y, 
 	y += a.scale(42)
 
 	rd := st.RemoteDesktop
-	if rd == nil || !rd.Configured {
-		a.drawTextWrapped(hdc, a.fontUI, colTextMute, rect{x, y, x + w, y + a.scale(72)}, remoteUnconfiguredMessage())
+	if rd == nil || (rd.PendingConsent == nil && rd.ActiveSession == nil) {
+		a.drawTextWrapped(hdc, a.fontUI, colTextMute, rect{x, y, x + w, y + a.scale(56)}, remoteIdleMessage())
+		y += a.scale(60)
+		if feedback != "" {
+			a.drawTextWrapped(hdc, a.fontSmall, colTextMute, rect{x, y, x + w, y + a.scale(48)}, feedback)
+		}
 		return
 	}
 
@@ -173,29 +177,6 @@ func (a *trayApp) paintRemoteTab(hdc windows.Handle, st ipc.SystemStatus, x, y, 
 		y += a.scale(116) // leaves room for red Disconnect now button
 	}
 
-	remoteID := strings.TrimSpace(rd.RemoteID)
-	if remoteID == "" {
-		remoteID = "Waiting for RustDesk client ID"
-	}
-	otp := strings.TrimSpace(rd.OneTimePassword)
-	if otp == "" {
-		otp = "Not generated yet"
-	}
-
-	a.drawTextWrapped(hdc, a.fontUI, colTextMain, rect{x, y, x + w, y + a.scale(26)}, "Remote ID: "+remoteID)
-	y += a.scale(30)
-	a.drawTextWrapped(hdc, a.fontUI, colTextMain, rect{x, y, x + w, y + a.scale(26)}, "One-time password (rotates every 10 minutes): "+otp)
-	y += a.scale(30)
-	a.drawTextWrapped(hdc, a.fontSmall, colTextMute, rect{x, y, x + w, y + a.scale(36)}, "Attended access requires both this password and clicking Accept in the RustDesk prompt on screen.")
-	y += a.scale(38)
-	if strings.TrimSpace(rd.RelayHost) != "" {
-		a.drawTextWrapped(hdc, a.fontSmall, colTextMute, rect{x, y, x + w, y + a.scale(24)}, "Relay server: "+rd.RelayHost)
-		y += a.scale(26)
-	}
-	if strings.TrimSpace(rd.OTPExpiresAt) != "" {
-		a.drawTextWrapped(hdc, a.fontSmall, colTextMute, rect{x, y, x + w, y + a.scale(24)}, "Password rotates at: "+rd.OTPExpiresAt)
-		y += a.scale(26)
-	}
 	if feedback != "" {
 		a.drawTextWrapped(hdc, a.fontSmall, colTextMute, rect{x, y + a.scale(8), x + w, y + a.scale(48)}, feedback)
 	}
@@ -206,7 +187,7 @@ func (a *trayApp) repositionRemoteControls(layout contentLayout, btnH int32) {
 	rd := a.status.RemoteDesktop
 	a.mu.RUnlock()
 
-	if rd == nil || !rd.Configured {
+	if rd == nil {
 		return
 	}
 

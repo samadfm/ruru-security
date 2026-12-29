@@ -132,7 +132,6 @@ type (
 		PostureChecks      []PostureCheck   `json:"posture_checks,omitempty"`
 		Disks              []Disk           `json:"disks"`
 		FixedDrives        []string         `json:"fixed_drives,omitempty"`
-		RemoteDesktopID    string           `json:"remote_desktop_id,omitempty"`
 		Software           []Software       `json:"software"` // nil when unchanged since last report
 		PendingUpdates     int              `json:"pending_updates"`
 		PendingUpdateItems []PendingUpdate  `json:"pending_update_items,omitempty"`
@@ -145,13 +144,6 @@ type (
 		ID        string `json:"id"`
 		Mode      string `json:"mode"`
 		ExpiresAt string `json:"expires_at"`
-	}
-	// RemoteRelayPolicy delivers the self-hosted RustDesk OSS relay host and
-	// pinned public key to the agent inside the signed mTLS policy response.
-	RemoteRelayPolicy struct {
-		RelayHost      string          `json:"relay_host"`
-		RelayPublicKey string          `json:"relay_public_key"`
-		SignedEnvelope json.RawMessage `json:"signed_envelope,omitempty"`
 	}
 	// Policy is what the agent applies.
 	Policy struct {
@@ -166,7 +158,6 @@ type (
 		FeatureFlags      FeatureFlags         `json:"feature_flags,omitempty"`
 		ChromeExtensionID string               `json:"chrome_extension_id,omitempty"`
 		EdgeExtensionID   string               `json:"edge_extension_id,omitempty"`
-		RemoteRelay       *RemoteRelayPolicy   `json:"remote_relay,omitempty"`
 	}
 
 	// FeatureFlags holds the installation-level feature flags for Preview and Beta features.
