@@ -23,6 +23,7 @@ import SetupWizardPage from './pages/SetupWizardPage.svelte';
 import ClientsPage from './pages/ClientsPage.svelte';
 import ClientDetailPage from './pages/ClientDetailPage.svelte';
 import DevicesPage from './pages/DevicesPage.svelte';
+import MonitoringPage from './pages/MonitoringPage.svelte';
 import HealthPage from './pages/HealthPage.svelte';
 import DeviceDetailPage from './pages/DeviceDetailPage.svelte';
 import AddDevicesPage from './pages/AddDevicesPage.svelte';
@@ -72,6 +73,7 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
     | 'clients'
     | 'health'
     | 'devices'
+    | 'monitoring'
     | 'policies'
     | 'alerts'
     | 'patches'
@@ -157,6 +159,13 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
       simpleLabel: 'Devices',
       expertLabel: 'Devices',
       iconPath: 'M4 5h16v11H4zM8 20h8M12 16v4',
+    },
+    {
+      key: 'monitoring',
+      id: 'monitoring',
+      simpleLabel: 'Monitoring',
+      expertLabel: 'Monitoring',
+      iconPath: 'M3 12h4l3-7 4 14 3-7h4',
     },
     {
       key: 'alerts',
@@ -988,6 +997,8 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
           : (selectedClient ? `Client: ${selectedClient.name}` : 'Client overview');
       case 'devices':
         return 'Managed devices';
+      case 'monitoring':
+        return 'Monitoring';
       case 'device-detail':
         return selectedDevice ? `Device: ${selectedDevice.hostname}` : 'Device details';
       case 'add-devices':
@@ -1329,6 +1340,8 @@ import KidsProfilesPage from './pages/KidsProfilesPage.svelte';
             onAddDevices={() => openAddDevices(selectedClientId)}
             onRefresh={refreshAllData}
           />
+        {:else if activePage === 'monitoring'}
+          <MonitoringPage onOpenDevice={openDevice} />
         {:else if activePage === 'device-detail' && selectedDevice && selectedClient}
           <DeviceDetailPage
             clientId={selectedClient.id}

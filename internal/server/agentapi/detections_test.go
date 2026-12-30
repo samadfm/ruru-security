@@ -56,6 +56,14 @@ func (s *stubDetectionStore) SaveDiagBundle(_ context.Context, _, _ string, _ []
 	return nil
 }
 
+func (s *stubDetectionStore) InsertDeviceMetrics(_ context.Context, _, _ string, _ []api.DeviceMetricSample) error {
+	return nil
+}
+
+func (s *stubDetectionStore) GetDeviceMetricsLiveUntil(_ context.Context, _, _ string) (time.Time, error) {
+	return time.Time{}, nil
+}
+
 // TestReportDropsOutOfWindowDetections verifies G3 at the agentapi
 // ingestion boundary: detections dated later than now+1h or older than
 // api.DetectionRetention are dropped before UpsertDevice is called.

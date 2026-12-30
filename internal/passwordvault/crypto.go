@@ -6,12 +6,15 @@ package passwordvault
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 
 	"golang.org/x/crypto/argon2"
 	"golang.org/x/crypto/chacha20poly1305"
+	"golang.org/x/crypto/hkdf"
 )
 
 // Constants for cryptographic parameters.
@@ -36,6 +39,12 @@ const (
 	// Salt sizes.
 	MasterKeySaltSize = 32
 	RecoverySaltSize  = 32
+
+	// HKDF and AAD domain separation labels (docs/design/vault-key-hierarchy.md).
+	HKDFDomainLabel       = "ruru-vault-key-derivation-v1"
+	HKDFVEKWrapInfoPrefix = "ruru-vek-wrap-v1"
+	VEKWrapAADPrefix      = "ruru-vault-vek-v1:"
+	ExportAADLabel        = "ruru-vault-export-v1"
 )
 
 // Argon2Params stores Argon2id parameters for versioning.
@@ -361,4 +370,198 @@ func DecryptItem(vek []byte, ciphertext []byte, nonce [XChaChaNonceSize]byte, wr
 		return ItemData{}, err
 	}
 	return item, nil
+}
+
+// ValidateMinimum checks that Argon2id parameters meet or exceed the OWASP minimum
+// (memory >= 64 MiB in KiB, time >= 3, threads >= 1, keylen == 32).
+func (p Argon2Params) ValidateMinimum() error {
+	if p.Time < Argon2Time {
+		return fmt.Errorf("argon2 time must be at least %d, got %d", Argon2Time, p.Time)
+	}
+	if p.Memory < Argon2Memory {
+		return fmt.Errorf("argon2 memory must be at least %d KiB, got %d", Argon2Memory, p.Memory)
+	}
+	if p.Threads < 1 {
+		return fmt.Errorf("argon2 threads must be at least 1, got %d", p.Threads)
+	}
+	if p.KeyLen != Argon2KeyLen {
+		return fmt.Errorf("argon2 keylen must be %d, got %d", Argon2KeyLen, p.KeyLen)
+	}
+	return nil
+}
+
+// DeriveMasterKeyV2 derives a 32-byte master key from masterPassword and a 32-byte salt
+// using Argon2id without prepending a device key (docs/design/vault-key-hierarchy.md 1.2.2).
+func DeriveMasterKeyV2(masterPassword string, salt []byte, params Argon2Params) ([]byte, error) {
+	if len(salt) != MasterKeySaltSize {
+		return nil, fmt.Errorf("master key salt must be %d bytes, got %d", MasterKeySaltSize, len(salt))
+	}
+	if err := params.ValidateMinimum(); err != nil {
+		return nil, err
+	}
+	input := []byte(masterPassword)
+	defer func() {
+		for i := range input {
+			input[i] = 0
+		}
+	}()
+	// nosemgrep: ruru-go-weak-kdf - params validated by ValidateMinimum() (memory >= 64MiB, time >= 3)
+	return argon2.IDKey(input, salt, params.Time, params.Memory, params.Threads, params.KeyLen), nil
+}
+
+// DeriveRecoveryMasterKeyV2 derives a 32-byte recovery master key from a 32-byte recoveryKey
+// and a 32-byte recoverySalt using Argon2id (docs/design/vault-key-hierarchy.md 1.2.7).
+func DeriveRecoveryMasterKeyV2(recoveryKey, recoverySalt []byte, params Argon2Params) ([]byte, error) {
+	if len(recoveryKey) != RecoveryKeySize {
+		return nil, fmt.Errorf("recovery key must be %d bytes, got %d", RecoveryKeySize, len(recoveryKey))
+	}
+	if len(recoverySalt) != RecoverySaltSize {
+		return nil, fmt.Errorf("recovery salt must be %d bytes, got %d", RecoverySaltSize, len(recoverySalt))
+	}
+	if err := params.ValidateMinimum(); err != nil {
+		return nil, err
+	}
+	// nosemgrep: ruru-go-weak-kdf - params validated by ValidateMinimum() (memory >= 64MiB, time >= 3)
+	return argon2.IDKey(recoveryKey, recoverySalt, params.Time, params.Memory, params.Threads, params.KeyLen), nil
+}
+
+// DeriveVEKWrapKey derives a 32-byte VEK wrapping key from masterKey via HKDF-SHA256
+// (docs/design/vault-key-hierarchy.md 1.2.4).
+func DeriveVEKWrapKey(masterKey []byte, vaultType, vaultID string) ([]byte, error) {
+	if len(masterKey) != XChaChaKeySize {
+		return nil, fmt.Errorf("master key must be %d bytes, got %d", XChaChaKeySize, len(masterKey))
+	}
+	info := []byte(HKDFVEKWrapInfoPrefix + vaultType + vaultID)
+	r := hkdf.New(sha256.New, masterKey, []byte(HKDFDomainLabel), info)
+	out := make([]byte, XChaChaKeySize)
+	if _, err := io.ReadFull(r, out); err != nil {
+		return nil, fmt.Errorf("hkdf derive VEK wrap key: %w", err)
+	}
+	return out, nil
+}
+
+// BuildVEKWrapAAD builds the AAD binding for VEK wrapping: "ruru-vault-vek-v1:<device_key_id>".
+func BuildVEKWrapAAD(deviceKeyID string) []byte {
+	return []byte(VEKWrapAADPrefix + deviceKeyID)
+}
+
+// BuildItemAAD builds the AAD binding for item encryption and IEK wrapping:
+// "<tenant_id>:<client_id>:<item_id>:<field_name>".
+func BuildItemAAD(tenantID, clientID, itemID, fieldName string) []byte {
+	return []byte(tenantID + ":" + clientID + ":" + itemID + ":" + fieldName)
+}
+
+// EncryptAAD encrypts plaintext with XChaCha20-Poly1305 and explicit AAD.
+func EncryptAAD(key, nonce, plaintext, aad []byte) ([]byte, error) {
+	if len(key) != XChaChaKeySize {
+		return nil, fmt.Errorf("key must be %d bytes, got %d", XChaChaKeySize, len(key))
+	}
+	if len(nonce) != XChaChaNonceSize {
+		return nil, fmt.Errorf("nonce must be %d bytes, got %d", XChaChaNonceSize, len(nonce))
+	}
+	aead, err := chacha20poly1305.NewX(key)
+	if err != nil {
+		return nil, fmt.Errorf("create XChaCha20-Poly1305: %w", err)
+	}
+	return aead.Seal(nil, nonce, plaintext, aad), nil
+}
+
+// DecryptAAD decrypts ciphertext with XChaCha20-Poly1305 and explicit AAD.
+func DecryptAAD(key, nonce, ciphertext, aad []byte) ([]byte, error) {
+	if len(key) != XChaChaKeySize {
+		return nil, fmt.Errorf("key must be %d bytes, got %d", XChaChaKeySize, len(key))
+	}
+	if len(nonce) != XChaChaNonceSize {
+		return nil, fmt.Errorf("nonce must be %d bytes, got %d", XChaChaNonceSize, len(nonce))
+	}
+	if len(ciphertext) < XChaChaOverhead {
+		return nil, errors.New("ciphertext too short")
+	}
+	aead, err := chacha20poly1305.NewX(key)
+	if err != nil {
+		return nil, fmt.Errorf("create XChaCha20-Poly1305: %w", err)
+	}
+	plaintext, err := aead.Open(nil, nonce, ciphertext, aad)
+	if err != nil {
+		return nil, errors.New("decrypt failed: authentication tag mismatch")
+	}
+	return plaintext, nil
+}
+
+// WrapKeyAAD wraps a 32-byte key with wrappingKey using XChaCha20-Poly1305 and AAD.
+// Returns nonce (24 bytes) || ciphertext (32 + 16 bytes) = 72 bytes.
+func WrapKeyAAD(wrappingKey, key, aad []byte) ([]byte, error) {
+	if len(wrappingKey) != XChaChaKeySize {
+		return nil, fmt.Errorf("wrapping key must be %d bytes, got %d", XChaChaKeySize, len(wrappingKey))
+	}
+	if len(key) != XChaChaKeySize {
+		return nil, fmt.Errorf("key to wrap must be %d bytes, got %d", XChaChaKeySize, len(key))
+	}
+	nonce, err := GenerateRandomBytes(XChaChaNonceSize)
+	if err != nil {
+		return nil, err
+	}
+	ct, err := EncryptAAD(wrappingKey, nonce, key, aad)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]byte, XChaChaNonceSize+len(ct))
+	copy(out, nonce)
+	copy(out[XChaChaNonceSize:], ct)
+	return out, nil
+}
+
+// UnwrapKeyAAD unwraps a 72-byte wrapped key (nonce || ciphertext) with AAD verification.
+func UnwrapKeyAAD(wrappingKey, wrappedKey, aad []byte) ([]byte, error) {
+	if len(wrappingKey) != XChaChaKeySize {
+		return nil, fmt.Errorf("wrapping key must be %d bytes, got %d", XChaChaKeySize, len(wrappingKey))
+	}
+	if len(wrappedKey) < XChaChaNonceSize+XChaChaOverhead {
+		return nil, errors.New("wrapped key too short")
+	}
+	return DecryptAAD(wrappingKey, wrappedKey[:XChaChaNonceSize], wrappedKey[XChaChaNonceSize:], aad)
+}
+
+// EncryptItemAAD encrypts raw item JSON plaintext with a random 32-byte IEK and
+// wraps the IEK with VEK/CVK, binding both operations to tenant_id:client_id:item_id:item.
+func EncryptItemAAD(vek []byte, tenantID, clientID, itemID string, plaintext []byte) (ciphertext, nonce, wrappedKey []byte, err error) {
+	iek, err := GenerateRandomBytes(XChaChaKeySize)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	defer func() {
+		for i := range iek {
+			iek[i] = 0
+		}
+	}()
+	nonce, err = GenerateRandomBytes(XChaChaNonceSize)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	aad := BuildItemAAD(tenantID, clientID, itemID, "item")
+	ciphertext, err = EncryptAAD(iek, nonce, plaintext, aad) // #nosec G407 -- nonce is 24 random bytes from GenerateRandomBytes above, not a constant.
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	wrappedKey, err = WrapKeyAAD(vek, iek, aad)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return ciphertext, nonce, wrappedKey, nil
+}
+
+// DecryptItemAAD unwraps the per-item key with VEK/CVK and decrypts item ciphertext
+// verifying the tenant_id:client_id:item_id:item AAD binding.
+func DecryptItemAAD(vek []byte, tenantID, clientID, itemID string, ciphertext, nonce, wrappedKey []byte) ([]byte, error) {
+	aad := BuildItemAAD(tenantID, clientID, itemID, "item")
+	iek, err := UnwrapKeyAAD(vek, wrappedKey, aad)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		for i := range iek {
+			iek[i] = 0
+		}
+	}()
+	return DecryptAAD(iek, nonce, ciphertext, aad)
 }

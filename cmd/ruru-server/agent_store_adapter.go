@@ -108,4 +108,12 @@ func (a *agentStoreAdapter) SaveDiagBundle(ctx context.Context, tenantID, device
 	return a.store.SaveDiagBundle(ctx, tenantID, deviceID, data)
 }
 
+func (a *agentStoreAdapter) InsertDeviceMetrics(ctx context.Context, tenantID, deviceID string, samples []serverapi.DeviceMetricSample) error {
+	return a.store.InsertDeviceMetrics(ctx, tenantID, deviceID, samples)
+}
+
+func (a *agentStoreAdapter) GetDeviceMetricsLiveUntil(ctx context.Context, tenantID, deviceID string) (time.Time, error) {
+	return a.store.GetDeviceMetricsLiveUntil(ctx, tenantID, deviceID)
+}
+
 var _ agentapi.Store = (*agentStoreAdapter)(nil)

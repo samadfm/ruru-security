@@ -199,16 +199,36 @@ func (e *MonitorEvaluator) evaluateDiskMonitor(ctx context.Context, rule AlertRu
 
 	fingerprint := fmt.Sprintf("disk:%s:%d", monitor.DiskMount, *monitor.DiskFreePct)
 
-	// Check device disks
+	// Check latest device metrics first when a recent sample is available.
 	isBad := false
 	var detail string
-	for _, disk := range device.Disks {
-		if strings.EqualFold(disk.Mount, monitor.DiskMount) {
-			if disk.FreePercent <= *monitor.DiskFreePct {
-				isBad = true
-				detail = fmt.Sprintf("Disk %s has %d%% free (threshold: %d%%)", disk.Mount, disk.FreePercent, *monitor.DiskFreePct)
+	checkedMetric := false
+	if latest, err := e.store.GetLatestDeviceMetric(ctx, device.TenantID, device.ID); err == nil && latest != nil && now.Sub(latest.SampledAt) <= 10*time.Minute && len(latest.Disks) > 0 {
+		for _, disk := range latest.Disks {
+			if strings.EqualFold(disk.Mount, monitor.DiskMount) && disk.TotalBytes > 0 {
+				checkedMetric = true
+				freeBytes := uint64(0)
+				if disk.TotalBytes > disk.UsedBytes {
+					freeBytes = disk.TotalBytes - disk.UsedBytes
+				}
+				freePct := int((freeBytes * 100) / disk.TotalBytes) // #nosec G115 -- freeBytes is at most TotalBytes here, so the result is 0 to 100.
+				if freePct <= *monitor.DiskFreePct {
+					isBad = true
+					detail = fmt.Sprintf("Disk %s has %d%% free (threshold: %d%%)", disk.Mount, freePct, *monitor.DiskFreePct)
+				}
+				break
 			}
-			break
+		}
+	}
+	if !checkedMetric {
+		for _, disk := range device.Disks {
+			if strings.EqualFold(disk.Mount, monitor.DiskMount) {
+				if disk.FreePercent <= *monitor.DiskFreePct {
+					isBad = true
+					detail = fmt.Sprintf("Disk %s has %d%% free (threshold: %d%%)", disk.Mount, disk.FreePercent, *monitor.DiskFreePct)
+				}
+				break
+			}
 		}
 	}
 
@@ -226,16 +246,23 @@ func (e *MonitorEvaluator) evaluateCPUMonitor(ctx context.Context, rule AlertRul
 
 	fingerprint := fmt.Sprintf("cpu:%d:%d", *monitor.CPUPct, *monitor.CPUDurationMin)
 
-	// Check posture checks for CPU
+	// Check latest device metrics first; fall back to posture checks when no recent sample exists.
 	isBad := false
 	var detail string
-	for _, pc := range device.PostureChecks {
-		if strings.EqualFold(pc.ID, "cpu") || strings.Contains(strings.ToLower(pc.Title), "cpu") {
-			if pc.State == "fail" && pc.Deduction >= *monitor.CPUPct {
-				isBad = true
-				detail = fmt.Sprintf("CPU usage high: %s", pc.Reason)
+	if latest, err := e.store.GetLatestDeviceMetric(ctx, device.TenantID, device.ID); err == nil && latest != nil && now.Sub(latest.SampledAt) <= 10*time.Minute {
+		if latest.CPUPct >= float64(*monitor.CPUPct) {
+			isBad = true
+			detail = fmt.Sprintf("CPU usage at %.1f%% (threshold: %d%%)", latest.CPUPct, *monitor.CPUPct)
+		}
+	} else {
+		for _, pc := range device.PostureChecks {
+			if strings.EqualFold(pc.ID, "cpu") || strings.Contains(strings.ToLower(pc.Title), "cpu") {
+				if pc.State == "fail" && pc.Deduction >= *monitor.CPUPct {
+					isBad = true
+					detail = fmt.Sprintf("CPU usage high: %s", pc.Reason)
+				}
+				break
 			}
-			break
 		}
 	}
 
@@ -255,13 +282,21 @@ func (e *MonitorEvaluator) evaluateMemoryMonitor(ctx context.Context, rule Alert
 
 	isBad := false
 	var detail string
-	for _, pc := range device.PostureChecks {
-		if strings.EqualFold(pc.ID, "memory") || strings.Contains(strings.ToLower(pc.Title), "memory") {
-			if pc.State == "fail" && pc.Deduction >= *monitor.MemoryPct {
-				isBad = true
-				detail = fmt.Sprintf("Memory usage high: %s", pc.Reason)
+	if latest, err := e.store.GetLatestDeviceMetric(ctx, device.TenantID, device.ID); err == nil && latest != nil && now.Sub(latest.SampledAt) <= 10*time.Minute && latest.RAMTotalBytes > 0 {
+		usedPct := (float64(latest.RAMUsedBytes) * 100.0) / float64(latest.RAMTotalBytes)
+		if usedPct >= float64(*monitor.MemoryPct) {
+			isBad = true
+			detail = fmt.Sprintf("Memory usage at %.1f%% (threshold: %d%%)", usedPct, *monitor.MemoryPct)
+		}
+	} else {
+		for _, pc := range device.PostureChecks {
+			if strings.EqualFold(pc.ID, "memory") || strings.Contains(strings.ToLower(pc.Title), "memory") {
+				if pc.State == "fail" && pc.Deduction >= *monitor.MemoryPct {
+					isBad = true
+					detail = fmt.Sprintf("Memory usage high: %s", pc.Reason)
+				}
+				break
 			}
-			break
 		}
 	}
 

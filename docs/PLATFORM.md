@@ -132,7 +132,7 @@ The Server shows missing patches per device, known vulnerabilities (CVE) by soft
 | Web console | Svelte (the existing `console/` becomes the Server console) |
 | Deployment | Docker Compose file and a single Linux binary; runs on a small VM (4 vCPU, 8 GB RAM for about 250 devices as a first target, to be measured) |
 | Auth | Local accounts with MFA, or OpenID Connect SSO (Microsoft Entra ID, Google, Authentik, Keycloak) |
-| Tenancy | Built in from the start: 1 business is 1 tenant. Multi tenant mode for IT providers is a later switch, with PostgreSQL row level security (ADR-014) |
+| Tenancy | Built in from the start: 1 business is 1 tenant, isolated with PostgreSQL row level security (ADR-014) |
 | Updates | The Server is the TUF update mirror for its agents; the admin approves agent versions by ring |
 | Integrations | REST API, webhooks, syslog and CEF export, Prometheus metrics (docs/API.md) |
 | Backups | Built in encrypted database backup and documented restore |

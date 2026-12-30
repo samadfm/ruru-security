@@ -116,6 +116,29 @@ type (
 		Zones    map[string]interface{} `json:"zones,omitempty"`    // firewalld zones
 		Error    string                 `json:"error,omitempty"`
 	}
+	MetricDiskUsage struct {
+		Mount      string `json:"mount"`
+		UsedBytes  uint64 `json:"used_bytes"`
+		TotalBytes uint64 `json:"total_bytes"`
+	}
+	MetricProcessStat struct {
+		Name string `json:"name"`
+		PID  uint32 `json:"pid"`
+	}
+	MetricSample struct {
+		SampledAt       string              `json:"sampled_at"`
+		CPUPct          float64             `json:"cpu_pct"`
+		RAMUsedBytes    uint64              `json:"ram_used_bytes"`
+		RAMTotalBytes   uint64              `json:"ram_total_bytes"`
+		Disks           []MetricDiskUsage   `json:"disks,omitempty"`
+		DiskReadBPS     uint64              `json:"disk_read_bps"`
+		DiskWriteBPS    uint64              `json:"disk_write_bps"`
+		NetInBPS        uint64              `json:"net_in_bps"`
+		NetOutBPS       uint64              `json:"net_out_bps"`
+		UptimeSeconds   uint64              `json:"uptime_seconds"`
+		TopCPUProcesses []MetricProcessStat `json:"top_cpu_processes,omitempty"`
+		TopMemProcesses []MetricProcessStat `json:"top_mem_processes,omitempty"`
+	}
 	Report struct {
 		AgentVersion       string           `json:"agent_version"`
 		Hostname           string           `json:"hostname"`
@@ -138,6 +161,7 @@ type (
 		Detections         []Detection      `json:"detections,omitempty"`
 		Alerts             []Alert          `json:"alerts"`
 		Firewall           *FirewallStatus  `json:"firewall,omitempty"`
+		Metrics            []MetricSample   `json:"metrics,omitempty"`
 	}
 	// USBException is a time-bounded USB/removable storage exception from the server.
 	USBException struct {
@@ -147,17 +171,19 @@ type (
 	}
 	// Policy is what the agent applies.
 	Policy struct {
-		DeviceID          string               `json:"device_id"`
-		Status            string               `json:"status"`
-		Modules           map[string]bool      `json:"modules"`
-		ServerAddresses   []string             `json:"server_addresses,omitempty"`
-		ServerUTC         string               `json:"server_utc,omitempty"`
-		CRLVersion        uint64               `json:"crl_version,omitempty"`
-		PendingCommands   []signedcmd.Envelope `json:"pending_commands,omitempty"`
-		USBExceptions     []USBException       `json:"usb_exceptions,omitempty"`
-		FeatureFlags      FeatureFlags         `json:"feature_flags,omitempty"`
-		ChromeExtensionID string               `json:"chrome_extension_id,omitempty"`
-		EdgeExtensionID   string               `json:"edge_extension_id,omitempty"`
+		DeviceID               string               `json:"device_id"`
+		Status                 string               `json:"status"`
+		Modules                map[string]bool      `json:"modules"`
+		ServerAddresses        []string             `json:"server_addresses,omitempty"`
+		ServerUTC              string               `json:"server_utc,omitempty"`
+		CRLVersion             uint64               `json:"crl_version,omitempty"`
+		PendingCommands        []signedcmd.Envelope `json:"pending_commands,omitempty"`
+		USBExceptions          []USBException       `json:"usb_exceptions,omitempty"`
+		FeatureFlags           FeatureFlags         `json:"feature_flags,omitempty"`
+		ChromeExtensionID      string               `json:"chrome_extension_id,omitempty"`
+		EdgeExtensionID        string               `json:"edge_extension_id,omitempty"`
+		MetricsIntervalSeconds int                  `json:"metrics_interval_seconds,omitempty"`
+		MetricsLiveUntil       string               `json:"metrics_live_until,omitempty"`
 	}
 
 	// FeatureFlags holds the installation-level feature flags for Preview and Beta features.
@@ -430,12 +456,13 @@ func (c *Client) ApproveOwnerKeyTrust(ctx context.Context, requestID string) (Ow
 
 // Loop runs the cycle until ctx ends.
 type Loop struct {
-	Client   *Client
-	Collect  func(ctx context.Context) (Report, error)
-	Apply    func(ctx context.Context, p Policy) error
-	OnSent   func(r Report) // Called strictly after POST /agent/v1/report returns 2xx (B-002)
-	Interval time.Duration  // default 60 s
-	OnError  func(error)
+	Client     *Client
+	Collect    func(ctx context.Context) (Report, error)
+	Apply      func(ctx context.Context, p Policy) error
+	OnSent     func(r Report) // Called strictly after POST /agent/v1/report returns 2xx (B-002)
+	Interval   time.Duration  // default 60 s
+	IntervalFn func() time.Duration
+	OnError    func(error)
 }
 
 // Once runs 1 cycle: policy, apply, collect, send.
@@ -464,9 +491,9 @@ func (l *Loop) Once(ctx context.Context) error {
 
 // Run repeats Once with jitter; a rejected device stops the loop.
 func (l *Loop) Run(ctx context.Context) error {
-	interval := l.Interval
-	if interval <= 0 {
-		interval = time.Minute
+	defaultInterval := l.Interval
+	if defaultInterval <= 0 {
+		defaultInterval = time.Minute
 	}
 	for {
 		err := l.Once(ctx)
@@ -476,7 +503,17 @@ func (l *Loop) Run(ctx context.Context) error {
 		if err != nil && l.OnError != nil {
 			l.OnError(err)
 		}
-		t := time.NewTimer(jitter(interval))
+		interval := defaultInterval
+		if l.IntervalFn != nil {
+			if next := l.IntervalFn(); next > 0 {
+				interval = next
+			}
+		}
+		wait := jitter(interval)
+		if interval <= 10*time.Second {
+			wait = interval
+		}
+		t := time.NewTimer(wait)
 		select {
 		case <-ctx.Done():
 			t.Stop()

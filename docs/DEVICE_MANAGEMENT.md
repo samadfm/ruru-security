@@ -87,12 +87,12 @@ Every item in sections 2 to 6 is a record the admin can search and export, and a
 
 | Page | Visuals |
 |---|---|
-| MSP overview (all Clients) | Clients by security score, open alerts by severity, devices offline, devices missing critical patches, top threats this week |
+| Company overview (all Sites) | Sites by security score, open alerts by severity, devices offline, devices missing critical patches, top threats this week |
 | Client overview | Score gauge and trend, protection coverage by module, alerts over time, devices needing attention, email threats blocked, risky sign ins |
 | Device page | Header with health, score, online state. Tabs: Overview, Security (each check with fix button), Threats (found, removed, quarantined), Software, Patches, Hardware and disks, Network, Performance charts, Activity timeline, Settings (desired versus actual) |
 | Email | Messages scanned, phishing blocked, top targeted users, actions taken |
 | Identity | Risky sign ins, MFA coverage, new admin roles |
-| Reports | Monthly PDF per Client for MSPs to send to their customers |
+| Reports | Monthly PDF security report for the company |
 
 Rules: every chart has a table view and an export; colours meet contrast rules (UX.md); Simple mode shows the score, top 3 actions and nothing else.
 

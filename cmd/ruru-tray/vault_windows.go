@@ -970,7 +970,7 @@ func (a *trayApp) paintVaultTab(hdc windows.Handle, x, y, w int32, colTextMain, 
 			case "password":
 				a.drawTextWrapped(hdc, a.fontUI, colTextMain, rect{x, curY, x + w, curY + a.scale(22)}, "Username: "+it.Payload.Username)
 				curY += a.scale(24)
-				pwDisplay := "••••••••••••"
+				pwDisplay := strings.Repeat("\u2022", 12)
 				if st.revealSecret {
 					pwDisplay = it.Payload.Password
 				}

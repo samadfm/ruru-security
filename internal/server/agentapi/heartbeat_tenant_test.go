@@ -95,6 +95,12 @@ func (s *heartbeatMockStore) GetInstallationMeta(context.Context) (string, []str
 func (s *heartbeatMockStore) SaveDiagBundle(context.Context, string, string, []byte) error {
 	return nil
 }
+func (s *heartbeatMockStore) InsertDeviceMetrics(context.Context, string, string, []api.DeviceMetricSample) error {
+	return nil
+}
+func (s *heartbeatMockStore) GetDeviceMetricsLiveUntil(context.Context, string, string) (time.Time, error) {
+	return time.Time{}, nil
+}
 
 func (s *heartbeatMockStore) recordedUpserts() []api.Device {
 	s.mu.Lock()

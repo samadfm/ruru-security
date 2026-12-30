@@ -55,6 +55,12 @@ func (s *stubSnapshotStore) GetInstallationMeta(_ context.Context) (string, []st
 func (s *stubSnapshotStore) SaveDiagBundle(_ context.Context, _, _ string, _ []byte) error {
 	return nil
 }
+func (s *stubSnapshotStore) InsertDeviceMetrics(_ context.Context, _, _ string, _ []serverapi.DeviceMetricSample) error {
+	return nil
+}
+func (s *stubSnapshotStore) GetDeviceMetricsLiveUntil(_ context.Context, _, _ string) (time.Time, error) {
+	return time.Time{}, nil
+}
 
 // TestReportPreservesSoftwareSnapshotFields verifies inventory fidelity:
 // registry_key, msi_product_code, install_source and system_component reported

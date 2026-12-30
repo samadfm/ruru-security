@@ -17,6 +17,15 @@ You run one Ruru server on hardware or a cloud VM that you control. A small agen
 7. Reports: ready made reports for security, patching and inventory, plus a custom report builder.
 8. Audit log: every administrator action is recorded and cannot be edited.
 
+## Screenshots
+
+The console uses a glass look with a light and a dark theme. More screenshots (devices, monitoring, remote desktop, password vault, Windows tray app) are coming with the next release.
+
+| Dark | Light |
+|---|---|
+| ![Sign in, dark](docs/screens/signin-dark.png) | ![Sign in, light](docs/screens/signin-light.png) |
+| ![Console, dark](docs/screens/shell-dark.png) | ![Console, light](docs/screens/shell-light.png) |
+
 ## Why Ruru Security exists
 
 Small and medium businesses face the same attackers as large companies but do not have a large security team or budget. Ruru Security gives them one calm console for protection, patching, remote support and passwords, on hardware they own, with source code anyone can read and check.

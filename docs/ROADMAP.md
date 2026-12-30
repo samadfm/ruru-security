@@ -6,7 +6,7 @@ Target pace: 1 owner part time with 2 AI developers. Dates are goals, not promis
 |---|---|---|---|---|
 | 0 | none | Dec 2026 | Foundation | Repo, docs, CI, lab, Go and Svelte skeletons, core libraries (RES, IPC, posture) |
 | 1 | 0.1 | Mar 2027 | Server and Windows agent | Ruru Server with console, login with MFA, roles, enrollment tokens, MSI installer, mutual TLS, device inventory, policies, Defender management, posture score, scan from console, audit log |
-| 2 | 0.2 | May 2027 | Control | USB control, firewall rules, web filtering, Windows and third party patch management with rings |
+| 2 | 0.2 | May 2027 | Control | USB control, firewall rules, web filtering, Windows and third party patch management with rings, monitoring tab, script runner, asset inventory |
 | 3 | 0.3 | Jul 2027 | Detect and respond | ETW telemetry, RDL engine, 30 tested rules, alerts, signed remote response actions, 2 person approval; first public GitHub release |
 | 4 | 0.4 | Sep 2027 | Email security | Microsoft 365 and Google Workspace connectors, anti phishing, anti spam, malicious link and attachment checks |
 | 5 | 0.5 | Nov 2027 | Linux agent | eBPF telemetry, ClamAV and YARA X scanning, patching |

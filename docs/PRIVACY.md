@@ -42,7 +42,7 @@
 | Encryption at rest | Database volume encryption + encrypted backups |
 | Secrets management | Server master key (outside DB) for password pepper, TOTP, SMTP, OIDC |
 | Tenant isolation | FORCE ROW LEVEL SECURITY on every tenant table with `ruru_tenant_isolation` policy |
-| Staff access | MSP/Ruru staff access only with owner's time-limited consent, fully audited |
+| Staff access | Ruru staff access only with owner's time-limited consent, fully audited |
 | Logs | No secrets, passwords, or tokens in logs |
 | Backup encryption | All backups encrypted, tested quarterly |
 | Retention enforcement | Scheduled jobs with audit trail |
@@ -56,7 +56,7 @@
 | Access | Privacy Settings → Export data (JSON, 7-day download link) |
 | Rectification | Privacy Settings → Update account/profile data |
 | Erasure | Privacy Settings → Delete account (30-day grace period, 90-day backup erasure) |
-| Restriction | Contact MSP or Ruru support |
+| Restriction | Contact your administrator or Ruru support |
 | Portability | Export data provides machine-readable JSON |
 | Objection | Privacy Settings → Data sharing toggles |
 | Automated decisions | None; all enforcement requires admin action |

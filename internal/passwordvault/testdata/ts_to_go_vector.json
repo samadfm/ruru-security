@@ -1,0 +1,27 @@
+{
+  "producer": "ts-console-noble",
+  "master_password": "ts-produced-master-password-2026!",
+  "recovery_code_formatted": "PVUT-BHSJ-Z7FE-YWIU-AI25-FA4K-KXOD-K4O3-3UEG-SWGS-U3MV-LMIU-YSLA",
+  "device_key_id": "ts-interop-device-002",
+  "argon2_params": {
+    "algorithm": "argon2id",
+    "memory": 67108864,
+    "iterations": 3,
+    "parallelism": 4,
+    "salt_len": 32,
+    "key_len": 32
+  },
+  "master_salt_b64": "o+1KWwTWtWra26RNGMpssmnm8TESDzt87sObZcDxBrk=",
+  "recovery_salt": "Wtr0wXmRuF+RfoHUJa0lVd0FSSNq9byARrd4TX4xhh8=",
+  "vek_nonce": "WuO2ec78DxOOHK+qB0DtDkxn+pctJhrw",
+  "wrapped_vek": "WuO2ec78DxOOHK+qB0DtDkxn+pctJhrw64Ee4dmDXy1ZwyOHxkwDTN5PPS+fJLEJSy3TYtTPjg/BHGuuZCwYIP8j5eopYEXI",
+  "recovery_wrapped_vek": "l+g2Rj8Q1qrel8I5JvTHobxXdx+u3LvN+wgxyzZvRioTosdAhf8wzXuUFkIqnsQGoXQ88/vyqCxCVt42CPwam42xXilrMvd1",
+  "expected_vek_b64": "pqvGCGup+uvlUvc39wJW7Z7qjpxlyQOPSQHgcdUXA2I=",
+  "tenant_id": "33333333-3333-4333-8333-333333333333",
+  "client_id": "",
+  "item_id": "44444444-4444-4444-8444-444444444444",
+  "ciphertext": "RnUGdJ7pf8M11dVBLdG2VyDbmCOaSUrBt+wPWoLBiTs1b6syNu8d6t8bB28idgHcryN4eNWvbgKkFwzwD8FN6m3PpXO7XnBznMnNdmERml5HisThl1typkvFMUh7Gm+JqaEzvIJR0/ByYlP4ygmcdySy1Np8H+UQvs/Tf1ziq18X9+rH194uwtW+qDaFgV71pXGoSeeUgmJBHUuayskd5Cs3XTy6DhdXENqBvI/FAn/zSqrJyQFXmIK66OM1A0lGCGonJlG7l0xoiWXUY9JBcsFn1mbftrA=",
+  "nonce": "eeKNg+3cVcCrYA2VV5o0vZHEahOIXyC6",
+  "wrapped_iek_b64": "ddvZA6EIp/kDWTRUcCx0l5SKsdOANiNq5xVBjA1utPwYull7vnUYhJJS/P4VEqZTCaKFKB+h4O5VgHg9mXiajZYfjfYQag9J",
+  "expected_plaintext_json": "{\"name\":\"TS Created Login\",\"folder\":\"Security\",\"favourite\":true,\"username\":\"alice@ruru.nz\",\"password\":\"TypeScriptPassword#2026!\",\"url\":\"https://vault.ruru.nz\",\"notes\":\"Produced by console crypto.ts\"}"
+}

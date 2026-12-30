@@ -874,6 +874,16 @@ type Store interface {
 	CreateRemoteSession(ctx context.Context, sess RemoteSession) (RemoteSession, error)
 	ListRemoteSessions(ctx context.Context, clientID, deviceID string, limit int) ([]RemoteSession, error)
 	EndRemoteSession(ctx context.Context, clientID, sessionID, endReason string, endedAt time.Time) (RemoteSession, error)
+
+	// B-102 Device performance metrics & live monitoring
+	InsertDeviceMetrics(ctx context.Context, tenantID, deviceID string, samples []DeviceMetricSample) error
+	ListDeviceMetrics(ctx context.Context, tenantID, deviceID, resolution string, since time.Time, limit int) ([]DeviceMetricSample, error)
+	GetLatestDeviceMetric(ctx context.Context, tenantID, deviceID string) (*DeviceMetricSample, error)
+	ListFleetLatestMetrics(ctx context.Context, tenantIDs []string, siteID, groupID string) (FleetMonitoringResponse, error)
+	FindDeviceTenant(ctx context.Context, tenantIDs []string, deviceID string) (string, error)
+	SetDeviceMetricsLiveUntil(ctx context.Context, tenantID, deviceID string, liveUntil time.Time) error
+	GetDeviceMetricsLiveUntil(ctx context.Context, tenantID, deviceID string) (time.Time, error)
+	RollupAndPruneDeviceMetrics(ctx context.Context, now time.Time) (rolledUp int, pruned30s int, pruned5m int, err error)
 }
 
 // MemStore is a thread-safe in-memory implementation of Store used for tests
@@ -918,6 +928,8 @@ type MemStore struct {
 	clientPolicyAssignments map[string]ClientPolicyAssignment          // clientID -> ClientPolicyAssignment
 	devicePolicyOverrides   map[string]DevicePolicyOverride            // deviceID -> DevicePolicyOverride
 	firewallRules           map[string]FirewallRuleRecord              // key: clientID:deviceID:ruleID -> FirewallRuleRecord
+	deviceMetrics           map[string][]DeviceMetricSample            // key: tenantID:deviceID -> chronological samples
+	deviceMetricsLiveUntil  map[string]time.Time                       // key: tenantID:deviceID -> live expiry
 	firewallProfiles        map[string]FirewallProfileRecord           // key: clientID:deviceID:profile -> FirewallProfileRecord
 	webPolicies             map[string]WebPolicy                       // key: clientID|deviceID -> WebPolicy
 	webAccessRequests       map[string]WebAccessRequest                // requestID -> WebAccessRequest

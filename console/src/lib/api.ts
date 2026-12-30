@@ -2035,7 +2035,90 @@ export interface ApiClientFeature {
   override?: boolean;
 }
 
+export interface ApiDeviceMetricDisk {
+  mount: string;
+  used_bytes: number;
+  total_bytes: number;
+}
+
+export interface ApiDeviceMetricProcess {
+  name: string;
+  pid: number;
+}
+
+export interface ApiDeviceMetricSample {
+  sampled_at: string;
+  resolution: '30s' | '5m';
+  cpu_pct: number;
+  ram_used_bytes: number;
+  ram_total_bytes: number;
+  disk_used_pct: number;
+  disks?: ApiDeviceMetricDisk[];
+  disk_read_bps: number;
+  disk_write_bps: number;
+  net_in_bps: number;
+  net_out_bps: number;
+  uptime_seconds: number;
+  top_cpu_processes?: ApiDeviceMetricProcess[];
+  top_mem_processes?: ApiDeviceMetricProcess[];
+}
+
+export interface ApiFleetFilterOption {
+  id: string;
+  name: string;
+}
+
+export interface ApiFleetMonitoringDevice {
+  device_id: string;
+  tenant_id: string;
+  hostname: string;
+  os_name: string;
+  online: boolean;
+  last_seen: string;
+  site_id?: string;
+  site_name?: string;
+  group_id?: string;
+  group_name?: string;
+  live_until?: string;
+  latest?: ApiDeviceMetricSample;
+}
+
+export interface ApiFleetMonitoringResponse {
+  devices: ApiFleetMonitoringDevice[];
+  sites: ApiFleetFilterOption[];
+  groups: ApiFleetFilterOption[];
+}
+
+export interface ApiDeviceMetricsResponse {
+  device_id: string;
+  range: '1h' | '24h' | '7d';
+  live_until?: string;
+  samples: ApiDeviceMetricSample[];
+}
+
+export interface ApiDeviceMetricsLiveResponse {
+  device_id: string;
+  metrics_interval_seconds: number;
+  live_until: string;
+}
+
 export const ruruApi = {
+  getFleetMonitoring: (params?: { site_id?: string; group_id?: string }) => {
+    const qs = new URLSearchParams();
+    if (params?.site_id) qs.set('site_id', params.site_id);
+    if (params?.group_id) qs.set('group_id', params.group_id);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return apiGet<ApiFleetMonitoringResponse>(`/api/v1/monitoring/fleet${suffix}`);
+  },
+  getDeviceMetrics: (deviceId: string, range: '1h' | '24h' | '7d' = '1h') =>
+    apiGet<ApiDeviceMetricsResponse>(
+      `/api/v1/devices/${encodeURIComponent(deviceId)}/metrics?range=${encodeURIComponent(range)}`
+    ),
+  startDeviceMetricsLive: (deviceId: string, durationSeconds = 300) =>
+    apiPost<ApiDeviceMetricsLiveResponse>(
+      `/api/v1/devices/${encodeURIComponent(deviceId)}/metrics/live`,
+      { duration_seconds: durationSeconds }
+    ),
   setupStatus: () => apiGet<SetupStatusResponse>('/api/v1/setup/status'),
   setupBeginRegister: (email: string, setupCode: string) =>
     apiPost<{ challenge_id: string; challenge: string }>(

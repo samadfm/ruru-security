@@ -268,6 +268,7 @@ func encryptTrayVaultItem(vek []byte, itemID, itemType string, payload trayVault
 	if err != nil {
 		return trayEncryptedVaultItem{}, err
 	}
+	// #nosec G117 -- payload is the password vault item that is encrypted on the next line; the field name is intentional.
 	raw, err := json.Marshal(payload)
 	if err != nil {
 		return trayEncryptedVaultItem{}, err
@@ -468,15 +469,24 @@ type trayImportPreview struct {
 	DuplicateCount int
 }
 
+type trayEncryptedExportKDF struct {
+	Algorithm   string `json:"algorithm"`
+	Memory      uint64 `json:"memory"`
+	Iterations  uint32 `json:"iterations"`
+	Parallelism uint8  `json:"parallelism"`
+	SaltLen     uint32 `json:"salt_len"`
+	KeyLen      uint32 `json:"key_len"`
+	SaltB64     string `json:"salt_b64"`
+}
+
 type trayEncryptedExportFile struct {
-	Format        string                     `json:"format"`
-	Version       int                        `json:"version"`
-	Encrypted     bool                       `json:"encrypted"`
-	ExportedAt    string                     `json:"exported_at"`
-	Argon2Params  passwordvault.Argon2Params `json:"argon2_params"`
-	SaltB64       string                     `json:"salt_b64"`
-	NonceB64      string                     `json:"nonce_b64"`
-	CiphertextB64 string                     `json:"ciphertext_b64"`
+	Format        string                 `json:"format"`
+	Version       int                    `json:"version"`
+	Encrypted     bool                   `json:"encrypted"`
+	ExportedAt    string                 `json:"exported_at"`
+	KDF           trayEncryptedExportKDF `json:"kdf"`
+	NonceB64      string                 `json:"nonce_b64"`
+	CiphertextB64 string                 `json:"ciphertext_b64"`
 }
 
 type trayPlainExportItem struct {
@@ -508,10 +518,7 @@ func exportTrayEncryptedJSON(items []trayDecryptedVaultItem, exportPassword stri
 	if err != nil {
 		return nil, err
 	}
-	// Fixed domain key for portable export derivation (Argon2id with random 32-byte salt).
-	domainKey := make([]byte, passwordvault.DeviceKeySize)
-	copy(domainKey, []byte("ruru-export-v1"))
-	exportKey, err := passwordvault.DeriveMasterKey(exportPassword, domainKey, salt, params)
+	exportKey, err := passwordvault.DeriveMasterKeyV2(exportPassword, salt, params)
 	if err != nil {
 		return nil, err
 	}
@@ -521,17 +528,24 @@ func exportTrayEncryptedJSON(items []trayDecryptedVaultItem, exportPassword stri
 	if err != nil {
 		return nil, err
 	}
-	ct, err := passwordvault.Encrypt(exportKey, nonce, rawPlain)
+	ct, err := passwordvault.EncryptAAD(exportKey, nonce, rawPlain, []byte(passwordvault.ExportAADLabel))
 	if err != nil {
 		return nil, err
 	}
 	doc := trayEncryptedExportFile{
-		Format:        "ruru-vault-export",
-		Version:       1,
-		Encrypted:     true,
-		ExportedAt:    now.UTC().Format(time.RFC3339),
-		Argon2Params:  params,
-		SaltB64:       base64.StdEncoding.EncodeToString(salt),
+		Format:     "ruru-vault-export",
+		Version:    1,
+		Encrypted:  true,
+		ExportedAt: now.UTC().Format(time.RFC3339),
+		KDF: trayEncryptedExportKDF{
+			Algorithm:   "argon2id",
+			Memory:      uint64(params.Memory) * 1024,
+			Iterations:  params.Time,
+			Parallelism: params.Threads,
+			SaltLen:     passwordvault.MasterKeySaltSize,
+			KeyLen:      params.KeyLen,
+			SaltB64:     base64.StdEncoding.EncodeToString(salt),
+		},
 		NonceB64:      base64.StdEncoding.EncodeToString(nonce),
 		CiphertextB64: base64.StdEncoding.EncodeToString(ct),
 	}
@@ -624,7 +638,10 @@ func parseTrayVaultImport(raw []byte, passphrase string, existing []trayDecrypte
 			if err := json.Unmarshal([]byte(text), &encDoc); err != nil {
 				return trayImportPreview{}, errors.New("invalid encrypted Ruru JSON export")
 			}
-			salt, err := base64.StdEncoding.DecodeString(encDoc.SaltB64)
+			if encDoc.KDF.Algorithm != "argon2id" {
+				return trayImportPreview{}, errors.New("unsupported encrypted export KDF; expected argon2id")
+			}
+			salt, err := base64.StdEncoding.DecodeString(encDoc.KDF.SaltB64)
 			if err != nil {
 				return trayImportPreview{}, errors.New("invalid salt in encrypted export")
 			}
@@ -636,14 +653,23 @@ func parseTrayVaultImport(raw []byte, passphrase string, existing []trayDecrypte
 			if err != nil {
 				return trayImportPreview{}, errors.New("invalid ciphertext in encrypted export")
 			}
-			domainKey := make([]byte, passwordvault.DeviceKeySize)
-			copy(domainKey, []byte("ruru-export-v1"))
-			key, err := passwordvault.DeriveMasterKey(passphrase, domainKey, salt, encDoc.Argon2Params)
+			memKiB := encDoc.KDF.Memory
+			if memKiB >= 1024*1024 {
+				memKiB /= 1024
+			}
+			// #nosec G115 -- memKiB is validated by ValidateMinimum and bounded by realistic Argon2id memory.
+			a2Params := passwordvault.Argon2Params{
+				Time:    encDoc.KDF.Iterations,
+				Memory:  uint32(memKiB),
+				Threads: encDoc.KDF.Parallelism,
+				KeyLen:  encDoc.KDF.KeyLen,
+			}
+			key, err := passwordvault.DeriveMasterKeyV2(passphrase, salt, a2Params)
 			if err != nil {
 				return trayImportPreview{}, err
 			}
 			defer zeroBytes(key)
-			pt, err := passwordvault.Decrypt(key, nonce, ct)
+			pt, err := passwordvault.DecryptAAD(key, nonce, ct, []byte(passwordvault.ExportAADLabel))
 			if err != nil {
 				return trayImportPreview{}, errors.New("could not decrypt export file; check the export password")
 			}

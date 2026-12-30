@@ -2931,12 +2931,12 @@ func (a *trayApp) dispatchCommand(cmd uintptr) {
 		uintptr(cmdIDVaultSubmitCreate), uintptr(cmdIDVaultCancelCreate),
 		uintptr(cmdIDVaultCopyRecovery), uintptr(cmdIDVaultRecoveryDone):
 		a.handleVaultCommand(cmd)
+	case uintptr(cmdIDAbout):
+		a.showAboutDialog()
 	default:
 		if cmd >= uintptr(cmdIDVaultOpenUnlock) && cmd <= uintptr(cmdIDVaultMax) {
 			a.handleVaultCommand(cmd)
 		}
-	case uintptr(cmdIDAbout):
-		a.showAboutDialog()
 	}
 }
 

@@ -334,6 +334,7 @@ type Server struct {
 	oidcTransactionStore *oidc.BoundTransactionStore
 	ownerKeyApprovals    *OwnerKeyApprovalStore
 	remoteRelay          *remoterelay.Hub
+	metricsLiveLimiter   *metricsLiveRateLimiter
 }
 
 // RegisteredRoutes returns a snapshot of every mounted API route in registration order.
@@ -390,6 +391,7 @@ func NewServer(deps Dependencies) (*Server, error) {
 		oidcTransactionStore: oidcStore,
 		ownerKeyApprovals:    ownerKeyApprovals,
 		remoteRelay:          remoteRelay,
+		metricsLiveLimiter:   newMetricsLiveRateLimiter(),
 	}
 	s.registerRoutes()
 	origins := s.effectiveAllowedOrigins()
@@ -691,6 +693,9 @@ func (s *Server) registerRoutes() {
 	s.registerAuthed(http.MethodGet, "/api/v1/posture/catalogue", withSession, http.HandlerFunc(s.handlePostureCatalogue))
 	s.registerAuthed(http.MethodGet, "/api/v1/ai-posture/controls", withSession, http.HandlerFunc(s.handleAIRiskControls))
 	s.registerAuthed(http.MethodGet, "/api/v1/health", withSession, http.HandlerFunc(s.handleFleetHealth))
+	s.registerAuthed(http.MethodGet, "/api/v1/monitoring/fleet", withSession, http.HandlerFunc(s.handleGetFleetMonitoring))
+	s.registerAuthed(http.MethodGet, "/api/v1/devices/{id}/metrics", withSession, http.HandlerFunc(s.handleGetDeviceMetrics))
+	s.registerAuthed(http.MethodPost, "/api/v1/devices/{id}/metrics/live", withSession, http.HandlerFunc(s.handleStartDeviceMetricsLive))
 	s.registerAuthed(http.MethodGet, "/api/v1/health/exemptions", withSession, http.HandlerFunc(s.handleListFleetHealthExemptions))
 	s.registerAuthed(http.MethodGet, "/api/v1/usb/exceptions", withSession, http.HandlerFunc(s.handleListFleetUSBExceptions))
 	s.registerAuthed(http.MethodGet, "/api/v1/dashboards/installation", withSession, s.withProviderOnly(withMSP(http.HandlerFunc(s.handleInstallationDashboard))))

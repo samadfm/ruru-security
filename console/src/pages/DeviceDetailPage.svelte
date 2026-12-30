@@ -29,6 +29,7 @@
   import { severityLabel } from '../lib/types';
   import SignedCommandModal from '../components/SignedCommandModal.svelte';
   import SoftwareUninstallDialog from '../components/SoftwareUninstallDialog.svelte';
+  import DevicePerformancePanel from '../components/DevicePerformancePanel.svelte';
   import { BitlockerKeyReveal, Button, Badge, Skeleton, Table, Card, StatusPill, Modal, Drawer } from '../lib/ui';
   import { postureCheckStateLabel, fixActionText } from '../lib/findingLabels';
   import {
@@ -1666,6 +1667,8 @@
       </Table>
     {/if}
   </section>
+
+  <DevicePerformancePanel deviceId={device.id} hostname={device.hostname} />
 {:else if activeTab === 'detections'}
   <section class="card">
     <h3>Threat detections on {device.hostname}</h3>

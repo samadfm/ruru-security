@@ -13,6 +13,7 @@ const files = [
   'src/components/VaultItemModal.svelte',
   'src/components/VaultImportExportModal.svelte',
   'src/lib/vault/crypto.ts',
+  'src/lib/vault/argon2.worker.ts',
   'src/lib/vault/importers.ts',
   'src/lib/vault/clipboard.ts',
   'src/lib/vault/offlineCache.ts',
@@ -44,6 +45,7 @@ assert.match(vaultPage, /Lock now/);
 assert.match(vaultPage, /Auto lock/);
 assert.match(vaultPage, /Offline/);
 assert.match(vaultPage, /30 seconds/);
+assert.match(vaultPage, /Unlocking vault/);
 
 const ieModal = fs.readFileSync(path.join(root, 'src/components/VaultImportExportModal.svelte'), 'utf8');
 assert.match(ieModal, /Chrome CSV/);

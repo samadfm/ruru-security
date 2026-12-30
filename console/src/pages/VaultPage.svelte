@@ -11,7 +11,7 @@
     type ApiClientVaultMember,
     type ApiVaultItemSyncEntry,
   } from '../lib/api';
-  import { Button, Modal, Card, Badge, Skeleton, EmptyState, Tabs, Input } from '../lib/ui';
+  import { Button, Modal, Card, Badge, Skeleton, EmptyState, Tabs, Input, Spinner } from '../lib/ui';
   import VaultHealthPanel from '../components/VaultHealthPanel.svelte';
   import VaultGeneratorModal from '../components/VaultGeneratorModal.svelte';
   import VaultItemModal from '../components/VaultItemModal.svelte';
@@ -869,6 +869,12 @@
               required
             />
           {/if}
+          {#if unlocking}
+            <div class="glass-notice glass-notice--info vault-unlocking-state" role="status" aria-live="polite">
+              <Spinner size="sm" label="Unlocking vault" />
+              <span>Unlocking vault with Argon2id in background worker...</span>
+            </div>
+          {/if}
           <div class="glass-action-row">
             <Button type="submit" disabled={unlocking}>
               {unlocking ? 'Unlocking...' : 'Unlock vault'}
@@ -1460,6 +1466,11 @@
     flex-direction: column;
     gap: var(--glass-space-3);
     max-width: 420px;
+  }
+  .vault-unlocking-state {
+    display: flex;
+    align-items: center;
+    gap: var(--glass-space-2);
   }
   .vault-toolbar {
     display: flex;

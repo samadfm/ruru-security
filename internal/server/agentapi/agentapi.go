@@ -43,9 +43,11 @@ const (
 	MaxPendingUpdates = 100
 	MaxDetections     = 50
 	MaxAlertsPerPost  = 50
+	MaxMetricsPerPost = 120
 	// MaxAlertsStored is how many alerts from 1 report are stored; extra ones are dropped so a busy device still reports its posture.
-	MaxAlertsStored = 20
-	MinReportGap    = 10 * time.Second
+	MaxAlertsStored  = 20
+	MinReportGap     = 10 * time.Second
+	MinLiveReportGap = 3 * time.Second
 )
 
 // MinAgentVersionForPreviewFeatures is the minimum agent version that understands
@@ -64,6 +66,37 @@ type Store interface {
 	GetFeatureFlags(ctx context.Context) (serverapi.FeatureFlags, error)
 	GetInstallationMeta(ctx context.Context) (name string, serverAddrs []string, chromeExtID string, edgeExtID string, err error)
 	SaveDiagBundle(ctx context.Context, tenantID, deviceID string, data []byte) error
+	InsertDeviceMetrics(ctx context.Context, tenantID, deviceID string, samples []serverapi.DeviceMetricSample) error
+	GetDeviceMetricsLiveUntil(ctx context.Context, tenantID, deviceID string) (time.Time, error)
+}
+
+// ReportMetricDisk is 1 disk usage entry inside an agent metrics sample.
+type ReportMetricDisk struct {
+	Mount      string `json:"mount"`
+	UsedBytes  uint64 `json:"used_bytes"`
+	TotalBytes uint64 `json:"total_bytes"`
+}
+
+// ReportMetricProcess is 1 top process entry inside an agent metrics sample.
+type ReportMetricProcess struct {
+	Name string `json:"name"`
+	PID  uint32 `json:"pid"`
+}
+
+// ReportMetricSample is 1 performance sample batched inside POST /agent/v1/report.
+type ReportMetricSample struct {
+	SampledAt       string                `json:"sampled_at"`
+	CPUPct          float64               `json:"cpu_pct"`
+	RAMUsedBytes    uint64                `json:"ram_used_bytes"`
+	RAMTotalBytes   uint64                `json:"ram_total_bytes"`
+	Disks           []ReportMetricDisk    `json:"disks,omitempty"`
+	DiskReadBPS     uint64                `json:"disk_read_bps"`
+	DiskWriteBPS    uint64                `json:"disk_write_bps"`
+	NetInBPS        uint64                `json:"net_in_bps"`
+	NetOutBPS       uint64                `json:"net_out_bps"`
+	UptimeSeconds   uint64                `json:"uptime_seconds"`
+	TopCPUProcesses []ReportMetricProcess `json:"top_cpu_processes,omitempty"`
+	TopMemProcesses []ReportMetricProcess `json:"top_mem_processes,omitempty"`
 }
 
 // Report is what an agent sends every cycle.
@@ -89,6 +122,7 @@ type Report struct {
 	Detections         []serverapi.DetectionSummary      `json:"detections,omitempty"`
 	Alerts             []ReportAlert                     `json:"alerts"`
 	Firewall           *FirewallStatus                   `json:"firewall,omitempty"`
+	Metrics            []ReportMetricSample              `json:"metrics,omitempty"`
 }
 
 // FirewallStatus represents the firewall status reported by the agent.
@@ -119,18 +153,20 @@ type USBException struct {
 
 // Policy is what the agent applies.
 type Policy struct {
-	DeviceID          string                    `json:"device_id"`
-	Status            string                    `json:"status"`
-	Modules           map[string]bool           `json:"modules"`
-	OfferedRelease    *serverapi.OfferedRelease `json:"offered_release,omitempty"`
-	ServerAddresses   []string                  `json:"server_addresses,omitempty"`
-	ServerUTC         string                    `json:"server_utc,omitempty"`
-	CRLVersion        uint64                    `json:"crl_version,omitempty"`
-	PendingCommands   []signedcmd.Envelope      `json:"pending_commands,omitempty"`
-	USBExceptions     []USBException            `json:"usb_exceptions,omitempty"`
-	FeatureFlags      serverapi.FeatureFlags    `json:"feature_flags,omitempty"`
-	ChromeExtensionID string                    `json:"chrome_extension_id,omitempty"`
-	EdgeExtensionID   string                    `json:"edge_extension_id,omitempty"`
+	DeviceID               string                    `json:"device_id"`
+	Status                 string                    `json:"status"`
+	Modules                map[string]bool           `json:"modules"`
+	OfferedRelease         *serverapi.OfferedRelease `json:"offered_release,omitempty"`
+	ServerAddresses        []string                  `json:"server_addresses,omitempty"`
+	ServerUTC              string                    `json:"server_utc,omitempty"`
+	CRLVersion             uint64                    `json:"crl_version,omitempty"`
+	PendingCommands        []signedcmd.Envelope      `json:"pending_commands,omitempty"`
+	USBExceptions          []USBException            `json:"usb_exceptions,omitempty"`
+	FeatureFlags           serverapi.FeatureFlags    `json:"feature_flags,omitempty"`
+	ChromeExtensionID      string                    `json:"chrome_extension_id,omitempty"`
+	EdgeExtensionID        string                    `json:"edge_extension_id,omitempty"`
+	MetricsIntervalSeconds int                       `json:"metrics_interval_seconds,omitempty"`
+	MetricsLiveUntil       string                    `json:"metrics_live_until,omitempty"`
 }
 
 // Handler serves the agent routes.
@@ -225,14 +261,14 @@ func (h *Handler) now() time.Time {
 	return time.Now()
 }
 
-func (h *Handler) allow(deviceID string) bool {
+func (h *Handler) allowWithGap(deviceID string, minGap time.Duration) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.last == nil {
 		h.last = make(map[string]time.Time)
 	}
 	now := h.now()
-	if t, ok := h.last[deviceID]; ok && now.Sub(t) < MinReportGap {
+	if t, ok := h.last[deviceID]; ok && now.Sub(t) < minGap {
 		return false
 	}
 	h.last[deviceID] = now
@@ -256,7 +292,11 @@ func (h *Handler) report(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"device pending approval"}`, http.StatusForbidden)
 		return
 	}
-	if !h.allow(c.id.DeviceID) {
+	minGap := MinReportGap
+	if liveUntil, err := h.Store.GetDeviceMetricsLiveUntil(serverapi.WithAgentTenant(r.Context(), c.id.TenantID), c.id.TenantID, c.id.DeviceID); err == nil && liveUntil.After(h.now().UTC()) {
+		minGap = MinLiveReportGap
+	}
+	if !h.allowWithGap(c.id.DeviceID, minGap) {
 		http.Error(w, `{"error":"slow down"}`, http.StatusTooManyRequests)
 		return
 	}
@@ -457,6 +497,80 @@ func (h *Handler) report(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, `{"error":"not stored"}`, http.StatusInternalServerError)
 		return
 	}
+	if len(rep.Metrics) > 0 {
+		now := h.now().UTC()
+		metricBatch := make([]serverapi.DeviceMetricSample, 0, len(rep.Metrics))
+		seenAt := make(map[int64]bool, len(rep.Metrics))
+		for _, rm := range rep.Metrics {
+			ts := now
+			if parsed, err := time.Parse(time.RFC3339, strings.TrimSpace(rm.SampledAt)); err == nil {
+				parsed = parsed.UTC()
+				if parsed.After(now.Add(-serverapi.MetricRetention30s)) && parsed.Before(now.Add(5*time.Minute)) {
+					ts = parsed
+				}
+			}
+			if seenAt[ts.UnixMilli()] {
+				continue
+			}
+			seenAt[ts.UnixMilli()] = true
+			disks := make([]serverapi.DeviceMetricDisk, 0, len(rm.Disks))
+			for i, dk := range rm.Disks {
+				if i >= 32 {
+					break
+				}
+				m := clean(dk.Mount, 32)
+				if m == "" {
+					continue
+				}
+				disks = append(disks, serverapi.DeviceMetricDisk{
+					Mount:      m,
+					UsedBytes:  dk.UsedBytes,
+					TotalBytes: dk.TotalBytes,
+				})
+			}
+			topCPU := make([]serverapi.DeviceMetricProcess, 0, len(rm.TopCPUProcesses))
+			for i, p := range rm.TopCPUProcesses {
+				if i >= 5 {
+					break
+				}
+				name := clean(p.Name, 64)
+				if name == "" {
+					continue
+				}
+				topCPU = append(topCPU, serverapi.DeviceMetricProcess{Name: name, PID: p.PID})
+			}
+			topMem := make([]serverapi.DeviceMetricProcess, 0, len(rm.TopMemProcesses))
+			for i, p := range rm.TopMemProcesses {
+				if i >= 5 {
+					break
+				}
+				name := clean(p.Name, 64)
+				if name == "" {
+					continue
+				}
+				topMem = append(topMem, serverapi.DeviceMetricProcess{Name: name, PID: p.PID})
+			}
+			metricBatch = append(metricBatch, serverapi.DeviceMetricSample{
+				SampledAt:       ts,
+				Resolution:      serverapi.MetricResolution30s,
+				CPUPct:          rm.CPUPct,
+				RAMUsedBytes:    rm.RAMUsedBytes,
+				RAMTotalBytes:   rm.RAMTotalBytes,
+				DiskUsedPct:     serverapi.ComputeMaxDiskUsedPct(disks),
+				Disks:           disks,
+				DiskReadBPS:     rm.DiskReadBPS,
+				DiskWriteBPS:    rm.DiskWriteBPS,
+				NetInBPS:        rm.NetInBPS,
+				NetOutBPS:       rm.NetOutBPS,
+				UptimeSeconds:   rm.UptimeSeconds,
+				TopCPUProcesses: topCPU,
+				TopMemProcesses: topMem,
+			})
+		}
+		if err := h.Store.InsertDeviceMetrics(ctx, c.id.TenantID, c.id.DeviceID, metricBatch); err != nil {
+			slog.Warn("failed to store device metrics batch", "device_id", c.id.DeviceID, "error", err)
+		}
+	}
 	droppedAntivirus := false
 	alerts := rep.Alerts
 	if len(alerts) > MaxAlertsStored {
@@ -483,7 +597,7 @@ func (h *Handler) report(w http.ResponseWriter, r *http.Request) {
 }
 
 func validateReportLimits(rep Report) error {
-	if len(rep.Disks) > MaxDisks || len(rep.Network) > MaxAdapters || len(rep.Software) > MaxSoftware || len(rep.Alerts) > MaxAlertsPerPost || len(rep.PostureChecks) > MaxPostureChecks || len(rep.PendingUpdateItems) > MaxPendingUpdates || len(rep.Detections) > MaxDetections {
+	if len(rep.Disks) > MaxDisks || len(rep.Network) > MaxAdapters || len(rep.Software) > MaxSoftware || len(rep.Alerts) > MaxAlertsPerPost || len(rep.PostureChecks) > MaxPostureChecks || len(rep.PendingUpdateItems) > MaxPendingUpdates || len(rep.Detections) > MaxDetections || len(rep.Metrics) > MaxMetricsPerPost {
 		return errors.New("report over limits")
 	}
 	return nil
@@ -571,6 +685,10 @@ func (h *Handler) policy(w http.ResponseWriter, r *http.Request) {
 				p.ChromeExtensionID = chromeExtID
 				p.EdgeExtensionID = edgeExtID
 			}
+		}
+		if liveUntil, err := h.Store.GetDeviceMetricsLiveUntil(serverapi.WithAgentTenant(r.Context(), c.id.TenantID), c.id.TenantID, c.id.DeviceID); err == nil && liveUntil.After(now) {
+			p.MetricsIntervalSeconds = 5
+			p.MetricsLiveUntil = liveUntil.UTC().Format(time.RFC3339)
 		}
 	}
 	// A pending device (waiting for admin approval) gets no modules.

@@ -8,6 +8,7 @@ export type PageId =
   | 'health'
   | 'client-detail'
   | 'devices'
+  | 'monitoring'
   | 'device-detail'
   | 'add-devices'
   | 'choose-protection'

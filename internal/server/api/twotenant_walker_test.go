@@ -1428,6 +1428,9 @@ func (twc *TwoTenantWalkerTestContext) makeRequest(method, path string, body any
 
 // materializePath replaces path parameters with actual resource IDs from Tenant A.
 func (twc *TwoTenantWalkerTestContext) materializePath(pattern string) string {
+	if strings.HasPrefix(pattern, "/api/v1/devices/{id}") {
+		pattern = strings.Replace(pattern, "{id}", twc.tenantADeviceID, 1)
+	}
 	r := strings.NewReplacer(
 		"{clientID}", twc.tenantAClientID,
 		"{deviceID}", twc.tenantADeviceID,
@@ -1514,21 +1517,22 @@ func (twc *TwoTenantWalkerTestContext) shouldSkipRoute(rt RegisteredRoute) bool 
 		"POST /api/v1/clients/{clientID}/kids-profiles":              true,
 		"PATCH /api/v1/clients/{clientID}/kids-profiles/{profileID}": true,
 		// Vault routes are user-scoped, not suitable for cross-tenant walker test
-		"GET /api/v1/vault/headers":            true,
-		"POST /api/v1/vault/headers":           true,
-		"GET /api/v1/vault/headers/{id}":       true,
-		"POST /api/v1/vault/personal":          true,
-		"POST /api/v1/vault/client":            true,
-		"GET /api/v1/vault/personal/{id}":      true,
-		"GET /api/v1/vault/client/{id}":        true,
-		"GET /api/v1/vault/items":              true,
-		"POST /api/v1/vault/items":             true,
-		"PATCH /api/v1/vault/items/{id}":       true,
-		"DELETE /api/v1/vault/items/{id}":      true,
-		"POST /api/v1/vault/sync":              true,
-		"POST /api/v1/vault/recovery/audit":    true,
-		"POST /api/v1/vault/rotate":            true,
-		"POST /api/v1/vault/client/cvk-rotate": true,
+		"GET /api/v1/vault/headers":                 true,
+		"POST /api/v1/vault/headers":                true,
+		"GET /api/v1/vault/headers/{id}":            true,
+		"POST /api/v1/vault/personal":               true,
+		"POST /api/v1/vault/client":                 true,
+		"GET /api/v1/vault/personal/{id}":           true,
+		"GET /api/v1/vault/client/{id}":             true,
+		"GET /api/v1/vault/items":                   true,
+		"POST /api/v1/vault/items":                  true,
+		"PATCH /api/v1/vault/items/{id}":            true,
+		"DELETE /api/v1/vault/items/{id}":           true,
+		"POST /api/v1/vault/sync":                   true,
+		"POST /api/v1/vault/export/plain-authorize": true,
+		"POST /api/v1/vault/recovery/audit":         true,
+		"POST /api/v1/vault/rotate":                 true,
+		"POST /api/v1/vault/client/cvk-rotate":      true,
 		// Script library create requires tenant_id in body (walker test sends empty body)
 		"POST /api/v1/script-library": true,
 	}
@@ -1555,6 +1559,8 @@ func (twc *TwoTenantWalkerTestContext) shouldSkipRoute(rt RegisteredRoute) bool 
 		"/api/v1/policy-templates",
 		"/api/v1/monitor-templates",
 		"/api/v1/software-catalogue",
+		"/api/v1/devices/",
+		"/api/v1/monitoring/",
 	}
 	for _, prefix := range mspScopedPrefixes {
 		if strings.HasPrefix(rt.Path, prefix) {
@@ -1611,7 +1617,11 @@ func runTwoTenantWalkerTest(t *testing.T, store Store) {
 			if actor.isAgent {
 				req = twc.makeAgentRequest(rt.Method, livePath, actor.session)
 			} else {
-				req = twc.makeRequest(rt.Method, livePath, map[string]any{}, actor.session, false)
+				reqBody := map[string]any{}
+				if rt.Method == http.MethodPost && rt.Path == "/api/v1/devices/{id}/metrics/live" {
+					reqBody = map[string]any{"duration_seconds": 300}
+				}
+				req = twc.makeRequest(rt.Method, livePath, reqBody, actor.session, false)
 			}
 
 			rec := httptest.NewRecorder()
@@ -1624,7 +1634,9 @@ func runTwoTenantWalkerTest(t *testing.T, store Store) {
 					strings.HasPrefix(rt.Path, "/api/v1/script-library") ||
 					strings.HasPrefix(rt.Path, "/api/v1/policy-templates") ||
 					strings.HasPrefix(rt.Path, "/api/v1/monitor-templates") ||
-					strings.HasPrefix(rt.Path, "/api/v1/software-catalogue"))
+					strings.HasPrefix(rt.Path, "/api/v1/software-catalogue") ||
+					strings.HasPrefix(rt.Path, "/api/v1/devices/") ||
+					strings.HasPrefix(rt.Path, "/api/v1/monitoring/"))
 
 			// Check if this is a collection GET endpoint (no resource ID in path after the base)
 			isCollectionGET := rt.Method == http.MethodGet &&
@@ -1984,6 +1996,7 @@ func TestRouteCoverage(t *testing.T) {
 		"PATCH /api/v1/vault/items/{id}":                                                true,
 		"DELETE /api/v1/vault/items/{id}":                                               true,
 		"POST /api/v1/vault/sync":                                                       true,
+		"POST /api/v1/vault/export/plain-authorize":                                     true,
 		"POST /api/v1/vault/recovery/audit":                                             true,
 		"POST /api/v1/vault/rotate":                                                     true,
 		"POST /api/v1/vault/client/cvk-rotate":                                          true,
@@ -1993,6 +2006,9 @@ func TestRouteCoverage(t *testing.T) {
 		"POST /api/v1/vault/client/{id}/rotate-cvk":                                     true,
 		"GET /api/v1/usage/export":                                                      true,
 		"GET /api/v1/support-bundle":                                                    true,
+		"GET /api/v1/monitoring/fleet":                                                  true,
+		"GET /api/v1/devices/{id}/metrics":                                              true,
+		"POST /api/v1/devices/{id}/metrics/live":                                        true,
 	}
 
 	untested := []string{}

@@ -320,4 +320,5 @@ export const tests = [
   'test-6720-rmm-remote-desktop-drives-bitlocker.mjs',
   'test-remote-desktop-v0.mjs',
   'test-single-company-mode.mjs',
+  'test-b102-monitoring-ui.mjs',
 ];

@@ -23,7 +23,14 @@ Any dependency with another licence requires a recorded decision from the produc
 
 ## Console (npm) dependencies
 
-Runtime dependencies: none (all Svelte code compiles to static assets).
+Runtime dependencies (`console/package.json`, pinned exact versions):
+
+| Package | Version | Licence | Source | Purpose |
+|---|---|---|---|---|
+| `qrcode` | 1.5.4 | MIT | https://github.com/soldair/node-qrcode | Client-side QR code rendering for TOTP enrollment and recovery keys |
+| `@fontsource/inter` | 5.1.0 | OFL-1.1 | https://github.com/fontsource/font-files | Self-hosted Inter font files for the console UI |
+| `@noble/hashes` | 2.5.1 (published 2026-12-18) | MIT | https://github.com/paulmillr/noble-hashes | Audited client-side Argon2id, HKDF, and SHA-256 for the password vault |
+| `@noble/ciphers` | 2.5.0 (published 2026-12-08) | MIT | https://github.com/paulmillr/noble-ciphers | Audited client-side XChaCha20-Poly1305 AEAD encryption for the password vault |
 
 Dev and build dependencies (`console/package.json`, pinned exact versions):
 

@@ -4,7 +4,7 @@ Owner: Claude. Version 0.2, 2026-12-01, after Antigravity attacker review MSG-00
 
 ## 1. One picture
 
-Ruru collects security signals from 4 places, turns them into RES events, detects threats with RDL rules, groups related alerts into **cases**, and lets admins (or an IT provider's security team) respond from 1 console.
+Ruru collects security signals from 4 places, turns them into RES events, detects threats with RDL rules, groups related alerts into **cases**, and lets admins (or a dedicated security team) respond from 1 console.
 
 | Source | Collected by | Examples |
 |---|---|---|
@@ -148,7 +148,7 @@ Self protection against attackers who trigger our own playbooks: a **critical as
 
 ## 6. MDR: managed detection and response
 
-Ruru gives an IT provider or a dedicated security team everything needed to run a 24 by 7 service for many client companies:
+Ruru gives a dedicated security team everything needed to run a 24 by 7 service:
 
 * **Triage queue** across all clients (Provider edition), sorted by severity and SLA time left. Every query is filtered by PostgreSQL row level security and by analyst to client permissions.
 * **Case workflow:** assign, add notes and evidence, change status, escalate, close with a reason.

@@ -1,0 +1,27 @@
+{
+  "producer": "go-passwordvault",
+  "master_password": "correct-horse-battery-staple-2026",
+  "recovery_code_formatted": "HQ6D-YPB4-HQ6D-YPB4-HQ6D-YPB4-HQ6D-YPB4-HQ6D-YPB4-HQ6D-YPB4-HQ6A",
+  "device_key_id": "interop-device-001",
+  "argon2_params": {
+    "algorithm": "argon2id",
+    "memory": 67108864,
+    "iterations": 3,
+    "parallelism": 4,
+    "salt_len": 32,
+    "key_len": 32
+  },
+  "master_salt_b64": "GhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGhoaGho=",
+  "recovery_salt": "KysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKys=",
+  "vek_nonce": "kQkFMl8tXSy6JRu6MNuPo5SFrGbFd+qA",
+  "wrapped_vek": "kQkFMl8tXSy6JRu6MNuPo5SFrGbFd+qAy85XKJ+5EKdW8WzejB0RgJ4bb1Z+rPt0xZuPGHeoiMnZc2n0vdFlrXGj6JdCpJ0l",
+  "recovery_wrapped_vek": "fGSZ09e8ldGXGyLEnLCdpgsgPl/nIkGBFQeQbSemdUL8UBUdGVlaLsrOKTELenhrgKnvtHsVWe8p8msx7deVbYEXLN5D2bdG",
+  "expected_vek_b64": "TU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU1NTU0=",
+  "tenant_id": "11111111-1111-4111-8111-111111111111",
+  "client_id": "",
+  "item_id": "22222222-2222-4222-8222-222222222222",
+  "ciphertext": "GWti08CfmZdmJ1vOzT4Iu8yt5ic8qGvIvQ2zRw9yjHtJrB8wRunMl5Qqrn3E4Ad9uRdDeNMIg71rDcjR4AGMeR5OjnGJBHo54I2roRKIyk2Q5S/hSxe49OWDDiBrgUfDuZxqubSGBSYg3cN9OH0pKLHb2gnwrQDDZ1VgCRY/FtGW7KFkrcPRvfJyH70pQ5vcs5zUYIuVyZ/+rlifYKDtwqvFcriXq5J4vY5PORltk/BbeRd/q6NBTNij0ukiVTu0oBormnK/BfJDrshE0PhoN6bBx7cyOw==",
+  "nonce": "bDY9vORsyc18VZvTH3XWYsPw4NlIsPMO",
+  "wrapped_iek_b64": "PxbQEQOauupmH67PnfCori5/Q92CAlerrwhHt3TjAZ85m7tEsrIS1YwhbBRQsuOyCAe1oURtcaa1TTpeiAtwYl2fDWijlbND",
+  "expected_plaintext_json": "{\"name\":\"Go Created Login\",\"folder\":\"Engineering\",\"favourite\":true,\"username\":\"sam@ruru.nz\",\"password\":\"GoSidePassword#2026!\",\"url\":\"https://console.ruru.nz\",\"notes\":\"Cross-language interop vector\"}"
+}

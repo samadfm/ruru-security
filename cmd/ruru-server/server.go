@@ -62,6 +62,7 @@ type Runtime struct {
 	heartbeats       *serversync.HeartbeatStore
 	limiter          *serversync.StreamLimiter
 	monitorEvaluator *serverapi.MonitorEvaluator
+	metricsRollup    *serverapi.MetricsRollupJob
 
 	agentTLS   *tls.Config
 	consoleTLS *tls.Config
@@ -702,6 +703,7 @@ func NewRuntime(cfg Config) (*Runtime, error) {
 	}
 
 	monitorEvaluator := serverapi.NewMonitorEvaluator(apiStore, time.Now)
+	metricsRollup := serverapi.NewMetricsRollupJob(apiStore, time.Now)
 
 	return &Runtime{
 		cfg:              cfg,
@@ -721,6 +723,7 @@ func NewRuntime(cfg Config) (*Runtime, error) {
 		heartbeats:       heartbeats,
 		limiter:          serversync.NewStreamLimiter(serversync.AgentLimitsConfig{}),
 		monitorEvaluator: monitorEvaluator,
+		metricsRollup:    metricsRollup,
 		agentTLS:         agentTLS,
 		consoleTLS:       consoleTLS,
 	}, nil
@@ -787,6 +790,21 @@ func (r *Runtime) Start(ctx context.Context) error {
 	})
 	monitorRunner.Start(monitorEvalCtx)
 	defer monitorRunner.Stop()
+
+	// Start device metrics 5-minute rollup and retention pruning job (B-102).
+	metricsRollupCtx, metricsRollupCancel := context.WithCancel(ctx)
+	defer metricsRollupCancel()
+	metricsRollupRunner := joblock.NewPeriodicRunner(joblock.LockConfig{
+		Name:   "device-metrics-rollup",
+		Key:    joblock.HashName("device-metrics-rollup"),
+		Pool:   pgPool,
+		Logger: slog.Info,
+	}, serverapi.DefaultMetricsRollupInterval, func(ctx context.Context) error {
+		_, _, _, err := r.metricsRollup.RunOnce(ctx)
+		return err
+	})
+	metricsRollupRunner.Start(metricsRollupCtx)
+	defer metricsRollupRunner.Stop()
 
 	// Start scheduled reports runner with advisory lock (hourly check)
 	reportsCtx, reportsCancel := context.WithCancel(ctx)

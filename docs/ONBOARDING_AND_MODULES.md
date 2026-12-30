@@ -88,7 +88,7 @@ Sam decides the final split (ADR-025 updates ADR-022). Recommended split, to kee
 
 | Community (free) | Business and Provider (paid) |
 |---|---|
-| Antivirus management, Security score, Inventory, USB control, Firewall, basic EDR alerts | Email security, ITDR, XDR cases, automatic response playbooks, Data guard, MDR workflow, multi client Provider console, SSO with SAML, reports, high availability |
+| Antivirus management, Security score, Inventory, USB control, Firewall, basic EDR alerts | Email security, ITDR, XDR cases, automatic response playbooks, Data guard, MDR workflow, SSO with SAML, reports, high availability |
 | Patching for Windows updates | Third party app patching with rings |
 | Web protection with malware and phishing lists | Web protection categories for content filtering |
 

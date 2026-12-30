@@ -143,6 +143,14 @@ func (stubPendingStore) SaveDiagBundle(_ context.Context, _, _ string, _ []byte)
 	return nil
 }
 
+func (stubPendingStore) InsertDeviceMetrics(_ context.Context, _, _ string, _ []api.DeviceMetricSample) error {
+	return nil
+}
+
+func (stubPendingStore) GetDeviceMetricsLiveUntil(_ context.Context, _, _ string) (time.Time, error) {
+	return time.Time{}, nil
+}
+
 // TestPendingAgentGets403OnReportAndPolicyButHeartbeatOK verifies B.3.
 func TestPendingAgentGets403OnReportAndPolicyButHeartbeatOK(t *testing.T) {
 	t.Parallel()

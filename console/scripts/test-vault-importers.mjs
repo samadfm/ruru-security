@@ -49,7 +49,7 @@ async function main() {
   assert.strictEqual(ffPreview.candidates[0].payload.name, 'portal.example.nz');
 
   // Encrypted Ruru JSON round-trip preview.
-  const encExport = await encryptRuruExport(existing, 'MyExportPass!2026', 100_000);
+  const encExport = await encryptRuruExport(existing, 'MyExportPass!2026');
   const encText = JSON.stringify(encExport);
   assert.strictEqual(isEncryptedRuruJson(encText), true);
   const encPreview = await previewVaultImport(encText, existing, {

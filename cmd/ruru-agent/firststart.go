@@ -27,6 +27,7 @@ import (
 	agentenroll "github.com/ruru-security/ruru/internal/agent/enroll"
 	"github.com/ruru-security/ruru/internal/agent/identity"
 	"github.com/ruru-security/ruru/internal/agent/inventory"
+	agentmetrics "github.com/ruru-security/ruru/internal/agent/metrics"
 	"github.com/ruru-security/ruru/internal/agent/modules"
 	"github.com/ruru-security/ruru/internal/agent/remotedesktop"
 	"github.com/ruru-security/ruru/internal/agent/report"
@@ -84,6 +85,7 @@ type SyncConfig struct {
 	DataDir           string
 	Collector         *Collector
 	InventoryProvider inventory.Provider
+	MetricsProvider   agentmetrics.Provider
 	// AIDetector reports local AI runtimes and exposed AI service ports. When
 	// nil on Windows, a default read-only detector is used.
 	AIDetector     *ai_posture.Detector
@@ -110,6 +112,7 @@ type AgentSyncRunner struct {
 	serverBase           string
 	ownerKeyApprover     *ownerKeyApprover
 	remoteDesktop        *remotedesktop.Manager
+	metricsSampler       *agentmetrics.Sampler
 	startupMemoryRelease sync.Once
 
 	swMu             sync.Mutex
@@ -154,6 +157,9 @@ func BootstrapAndStartSync(ctx context.Context, cfg SyncConfig) (*AgentSyncRunne
 	}
 	if cfg.InventoryProvider == nil {
 		cfg.InventoryProvider = inventory.NewOSProvider()
+	}
+	if cfg.MetricsProvider == nil {
+		cfg.MetricsProvider = agentmetrics.NewOSProvider()
 	}
 	// AI posture detection is Windows-only; other platforms report no AI
 	// telemetry (detector stays nil and no AI checks are emitted).
@@ -225,6 +231,13 @@ func BootstrapAndStartSync(ctx context.Context, cfg SyncConfig) (*AgentSyncRunne
 		settingsEngine: settingsEngine,
 		httpClient:     httpClient,
 		serverBase:     serverBase,
+		metricsSampler: agentmetrics.NewSampler(agentmetrics.SamplerConfig{
+			Provider:        cfg.MetricsProvider,
+			Capacity:        agentmetrics.DefaultBufferCapacity,
+			DefaultInterval: agentmetrics.DefaultSampleInterval,
+			Now:             cfg.Now,
+			OnError:         cfg.OnError,
+		}),
 	}
 
 	client := &report.Client{
@@ -241,10 +254,16 @@ func BootstrapAndStartSync(ctx context.Context, cfg SyncConfig) (*AgentSyncRunne
 	runner.loop = &report.Loop{
 		Client:   client,
 		Interval: cfg.Interval,
-		OnError:  cfg.OnError,
-		Collect:  runner.collectReport,
-		Apply:    runner.applyPolicy,
-		OnSent:   runner.onReportSent,
+		IntervalFn: func() time.Duration {
+			if runner.metricsSampler != nil && runner.metricsSampler.IsLive(cfg.Now()) {
+				return agentmetrics.LiveSampleInterval
+			}
+			return cfg.Interval
+		},
+		OnError: cfg.OnError,
+		Collect: runner.collectReport,
+		Apply:   runner.applyPolicy,
+		OnSent:  runner.onReportSent,
 	}
 	return runner, nil
 }
@@ -313,6 +332,9 @@ func (r *AgentSyncRunner) Run(ctx context.Context) error {
 			r.cfg.OnError(fmt.Errorf("start service monitor: %w", err))
 		}
 	}
+	if r.metricsSampler != nil {
+		go r.metricsSampler.Run(ctx)
+	}
 	return r.loop.Run(ctx)
 }
 
@@ -373,6 +395,18 @@ func (r *AgentSyncRunner) applyPolicy(ctx context.Context, pol report.Policy) er
 			r.swMu.Lock()
 			r.lastInvAt = time.Time{}
 			r.swMu.Unlock()
+		}
+	}
+	// Update metrics live-mode sampling cadence from server policy.
+	if r.metricsSampler != nil {
+		if pol.MetricsIntervalSeconds > 0 && pol.MetricsLiveUntil != "" {
+			if exp, err := time.Parse(time.RFC3339, pol.MetricsLiveUntil); err == nil {
+				r.metricsSampler.SetLiveMode(pol.MetricsIntervalSeconds, exp)
+			} else {
+				r.metricsSampler.SetLiveMode(0, time.Time{})
+			}
+		} else {
+			r.metricsSampler.SetLiveMode(0, time.Time{})
 		}
 	}
 	// Update settings engine with USB exceptions from policy
@@ -746,6 +780,48 @@ func (r *AgentSyncRunner) collectReport(ctx context.Context) (report.Report, err
 	if rep.OSName == "" {
 		rep.OSName = runtime.GOOS
 	}
+	if r.metricsSampler != nil {
+		pending := r.metricsSampler.Pending()
+		if len(pending) == 0 {
+			_ = r.metricsSampler.SampleOnce()
+			pending = r.metricsSampler.Pending()
+		}
+		if len(pending) > 0 {
+			rep.Metrics = make([]report.MetricSample, 0, len(pending))
+			for _, m := range pending {
+				disks := make([]report.MetricDiskUsage, 0, len(m.Disks))
+				for _, d := range m.Disks {
+					disks = append(disks, report.MetricDiskUsage{
+						Mount:      d.Mount,
+						UsedBytes:  d.UsedBytes,
+						TotalBytes: d.TotalBytes,
+					})
+				}
+				topCPU := make([]report.MetricProcessStat, 0, len(m.TopCPUProcesses))
+				for _, p := range m.TopCPUProcesses {
+					topCPU = append(topCPU, report.MetricProcessStat{Name: p.Name, PID: p.PID})
+				}
+				topMem := make([]report.MetricProcessStat, 0, len(m.TopMemProcesses))
+				for _, p := range m.TopMemProcesses {
+					topMem = append(topMem, report.MetricProcessStat{Name: p.Name, PID: p.PID})
+				}
+				rep.Metrics = append(rep.Metrics, report.MetricSample{
+					SampledAt:       m.SampledAt.UTC().Format(time.RFC3339),
+					CPUPct:          m.CPUPct,
+					RAMUsedBytes:    m.RAMUsedBytes,
+					RAMTotalBytes:   m.RAMTotalBytes,
+					Disks:           disks,
+					DiskReadBPS:     m.DiskReadBPS,
+					DiskWriteBPS:    m.DiskWriteBPS,
+					NetInBPS:        m.NetInBPS,
+					NetOutBPS:       m.NetOutBPS,
+					UptimeSeconds:   m.UptimeSeconds,
+					TopCPUProcesses: topCPU,
+					TopMemProcesses: topMem,
+				})
+			}
+		}
+	}
 	if didHeavyScan {
 		trimWorkingSet()
 	}
@@ -805,6 +881,9 @@ func (r *AgentSyncRunner) onReportSent(rep report.Report) {
 	r.cfg.StatusCache.MarkCheckIn(r.cfg.Now(), r.serverBase, r.cfg.DataDir)
 	if scanRes := r.cfg.StatusCache.PeekPendingScanReport(); pendingScanMatchesReport(rep, scanRes) {
 		r.cfg.StatusCache.ClearPendingScanReport(scanRes.ScanID)
+	}
+	if len(rep.Metrics) > 0 && r.metricsSampler != nil {
+		r.metricsSampler.Ack(len(rep.Metrics))
 	}
 	if rep.Software == nil {
 		return
