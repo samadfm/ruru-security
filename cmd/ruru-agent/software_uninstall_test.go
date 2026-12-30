@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -299,5 +300,43 @@ func TestExecuteIdentitySoftwareUninstall_Refusals(t *testing.T) {
 				t.Fatalf("runner must never be called when %s is refused", tc.name)
 			}
 		})
+	}
+}
+
+func TestUninstallMSIAlreadyRemovedCountsAsSuccess(t *testing.T) {
+	t.Parallel()
+
+	guid := "{23170F69-40C1-2702-2408-000001000000}"
+	deps := softwareUninstallDeps{
+		readRegistry: func() []inventory.RawUninstallEntry {
+			return []inventory.RawUninstallEntry{{
+				BasePath:            inventory.WindowsUninstallPaths[0],
+				SubKey:              guid,
+				DisplayName:         "7-Zip 24.08 (x64 edition)",
+				DisplayVersion:      "24.08.00.0",
+				Publisher:           "Igor Pavlov",
+				WindowsInstaller:    1,
+				HasWindowsInstaller: true,
+			}}
+		},
+		readSecurityCenter: func() ([]string, error) { return []string{"Windows Defender"}, nil },
+		resolveMSIExec:     func() (string, error) { return `C:\Windows\System32\msiexec.exe`, nil },
+		runCommand: func(_ context.Context, _ string, _ ...string) ([]byte, error) {
+			return []byte("This action is only valid for products that are currently installed."), errors.New("exit status 1605")
+		},
+	}
+	env := makeUninstallEnvelope(t, map[string]any{
+		"source":           "msi",
+		"msi_product_code": strings.ToLower(guid),
+		"display_name":     "7-Zip 24.08 (x64 edition)",
+		"publisher":        "Igor Pavlov",
+		"version":          "24.08.00.0",
+	})
+	detail, err := executeSoftwareUninstallWithDeps(context.Background(), nil, "", env, deps)
+	if err != nil {
+		t.Fatalf("exit 1605 must count as already uninstalled, got error: %v", err)
+	}
+	if !strings.Contains(detail, "already uninstalled") {
+		t.Fatalf("unexpected detail: %q", detail)
 	}
 }

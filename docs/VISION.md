@@ -26,7 +26,7 @@ Ruru combines those capabilities into 1 open source product that:
 
 ## Target customers (ADR-021)
 
-Small and medium businesses, typically 5 to 500 devices, and the IT providers who look after them. They need the protection of an enterprise EDR, XDR and email security stack without enterprise cost or complexity, and they want to keep their data on their own server.
+Small and medium businesses, typically 5 to 500 devices. They need the protection of an enterprise EDR, XDR and email security stack without enterprise cost or complexity, and they want to keep their data on their own server.
 
 ## Scope for version 1
 
@@ -40,11 +40,10 @@ In scope:
 Later:
 
 * Linux agent, then macOS agent
-* Multi tenant mode for IT providers
 * AI assistant, data security, XDR correlation across email and network sources
 
 ## Sustainability model (to be confirmed by Sam)
 
 * Core platform free and open source.
-* Optional paid support, hosting and advanced features for businesses and IT providers.
+* Optional paid support, hosting and advanced features for businesses.
 * Donations through the Maizura Digital Empowerment Trust for community users.

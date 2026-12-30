@@ -130,6 +130,8 @@ func TestOwnerKeyApproverPinsOnceAuditsAndRefusesReplace(t *testing.T) {
 	const reqID = "33333333-3333-4333-8333-333333333333"
 
 	id := makeValidTestIdentity(t, now, nil)
+	id.InstallationID = "44444444-4444-4444-8444-444444444444"
+	id.AllowedOrigins = []string{"https://localhost:8443"}
 	if err := state.Save(dir, id, now); err != nil {
 		t.Fatalf("save initial identity: %v", err)
 	}

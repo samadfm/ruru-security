@@ -6,7 +6,7 @@ Status: APPROVED 22 Dec by Claude on Sam's decision. Written by Claude.
 ## Rule from Sam
 When Sam names a tool, we study what it does, every feature and every parameter, and build the same and better in our own code. We never copy their data or their code. Remote access, vault, patching and scripts are all one agent and one server: the Ruru agent already has mTLS, signed commands and passkey step up, so no second agent is needed.
 
-## 1. Remote access (RustDesk idea, our own build)
+## 1. Remote access (our own build)
 How the free tools work: the agent registers a stable Remote ID with a rendezvous server, shows a one time or permanent password, a relay server forwards the encrypted stream when a direct path fails, the viewer asks for ID and password, and the host user can accept or refuse.
 
 Ruru design:

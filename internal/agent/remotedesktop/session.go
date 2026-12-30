@@ -4,6 +4,7 @@ package remotedesktop
 import (
 	"context"
 	"crypto/tls"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"net/http"
@@ -28,9 +29,11 @@ type SessionRequest struct {
 }
 
 // RunSession connects outbound to the Ruru server relay over mTLS WebSocket,
-// enforces local tray consent for attended mode, streams changed 64x64 JPEG
-// tiles at up to MaxFPS, and applies rate-capped input events until the session
-// ends or the local user clicks Disconnect now.
+// establishes a local ACL-restricted IPC session with the logged-in user's
+// Ruru tray process (failing with a clear status message if no user is signed
+// in or the tray is not running), enforces local tray consent for attended
+// mode, streams changed 64x64 JPEG tiles at up to MaxFPS, and forwards
+// validated, rate-capped input events until either side disconnects.
 func (m *Manager) RunSession(ctx context.Context, req SessionRequest) error {
 	sid := strings.TrimSpace(req.SessionID)
 	key := strings.TrimSpace(req.SessionKey)
@@ -73,14 +76,29 @@ func (m *Manager) RunSession(ctx context.Context, req SessionRequest) error {
 		_ = conn.Close(remotews.CloseNormal, "session ended")
 	}()
 
+	// Connect to the user-session tray helper before entering the session loop.
+	// If no user is logged in or the tray is not running, notify the console
+	// with a clear status code rather than streaming a black screen.
+	desk, err := m.connector.Connect(sessCtx)
+	if err != nil {
+		statusCode := StatusTrayUnavailable
+		if errors.Is(err, ErrNoInteractiveUser) {
+			statusCode = StatusNoUserSession
+		}
+		_ = conn.WriteBinary(EncodeSessionStatus(statusCode), time.Now().Add(2*time.Second))
+		return err
+	}
+	defer func() {
+		_ = desk.Close()
+	}()
+
 	var consentGranted atomic.Bool
 	var sessionEnded atomic.Bool
-	var screenW atomic.Int32
-	var screenH atomic.Int32
 	peerClosed := make(chan struct{})
 
-	// Input reader goroutine: ignores input while consent is pending and drops
-	// input once the session has ended. Caps input event rate.
+	// Input reader goroutine: drops all input while consent is pending or after
+	// session end, applies the service-side rate cap, validates the binary
+	// protocol message, and forwards it to the user-session tray over IPC.
 	go func() {
 		defer close(peerClosed)
 		limiter := rate.NewLimiter(rate.Limit(m.inputRateLimit), m.inputRateBurst)
@@ -102,26 +120,10 @@ func (m *Manager) RunSession(ctx context.Context, req SessionRequest) error {
 			if !limiter.Allow() {
 				continue
 			}
-			ev, err := DecodeInput(data)
-			if err != nil {
+			if _, err := DecodeInput(data); err != nil {
 				continue
 			}
-			w := int(screenW.Load())
-			h := int(screenH.Load())
-			switch msg := ev.(type) {
-			case MouseMoveMessage:
-				if w > 0 && h > 0 {
-					_ = m.input.MouseMove(int(msg.X), int(msg.Y), w, h)
-				}
-			case MouseButtonMessage:
-				if w > 0 && h > 0 {
-					_ = m.input.MouseButton(msg.Button, msg.Down, int(msg.X), int(msg.Y), w, h)
-				}
-			case MouseWheelMessage:
-				_ = m.input.MouseWheel(msg.DeltaX, msg.DeltaY)
-			case KeyEventMessage:
-				_ = m.input.KeyEvent(msg.VKCode, msg.Down)
-			}
+			_ = desk.SendInput(sessCtx, data)
 		}
 	}()
 
@@ -140,6 +142,11 @@ func (m *Manager) RunSession(ctx context.Context, req SessionRequest) error {
 			sessionEnded.Store(true)
 			_ = conn.WriteBinary(EncodeSessionStatus(StatusEnded), time.Now().Add(2*time.Second))
 			return nil
+		case <-desk.Done():
+			timer.Stop()
+			sessionEnded.Store(true)
+			_ = conn.WriteBinary(EncodeSessionStatus(StatusTrayUnavailable), time.Now().Add(2*time.Second))
+			return ErrTrayUnavailable
 		case <-peerClosed:
 			timer.Stop()
 			sessionEnded.Store(true)
@@ -160,36 +167,34 @@ func (m *Manager) RunSession(ctx context.Context, req SessionRequest) error {
 		return err
 	}
 
-	differ := NewTileDiffer()
 	frameInterval := time.Second / time.Duration(m.maxFPS)
 	ticker := time.NewTicker(frameInterval)
 	defer ticker.Stop()
 
-	sendFrame := func() error {
-		img, err := m.capturer.Capture()
+	sendFrame := func(forceKeyframe bool) error {
+		raw, err := desk.RequestFrame(sessCtx, forceKeyframe)
 		if err != nil {
 			return err
 		}
-		frame, err := differ.Diff(img)
-		if err != nil {
-			return err
+		if len(raw) < 7 || raw[0] != MsgTypeFrame {
+			return ErrInvalidMessage
 		}
-		screenW.Store(int32(frame.Width))
-		screenH.Store(int32(frame.Height))
-		if len(frame.Tiles) == 0 {
+		// Skip writing empty diffs (tile_count == 0) to the relay.
+		tileCount := binary.BigEndian.Uint16(raw[5:7])
+		if tileCount == 0 {
 			return nil
-		}
-		raw, err := EncodeFrame(frame)
-		if err != nil {
-			return err
 		}
 		return conn.WriteBinary(raw, time.Now().Add(10*time.Second))
 	}
 
 	// Send first keyframe immediately after consent/accept.
-	if err := sendFrame(); err != nil {
+	if err := sendFrame(true); err != nil {
 		sessionEnded.Store(true)
-		_ = conn.WriteBinary(EncodeSessionStatus(StatusEnded), time.Now().Add(2*time.Second))
+		if errors.Is(err, ErrTrayUnavailable) {
+			_ = conn.WriteBinary(EncodeSessionStatus(StatusTrayUnavailable), time.Now().Add(2*time.Second))
+		} else {
+			_ = conn.WriteBinary(EncodeSessionStatus(StatusEnded), time.Now().Add(2*time.Second))
+		}
 		return err
 	}
 
@@ -202,10 +207,22 @@ func (m *Manager) RunSession(ctx context.Context, req SessionRequest) error {
 		case <-peerClosed:
 			sessionEnded.Store(true)
 			return nil
+		case <-desk.Done():
+			sessionEnded.Store(true)
+			_ = conn.WriteBinary(EncodeSessionStatus(StatusEnded), time.Now().Add(2*time.Second))
+			return nil
 		case <-ticker.C:
-			if err := sendFrame(); err != nil {
+			if err := sendFrame(false); err != nil {
 				sessionEnded.Store(true)
-				_ = conn.WriteBinary(EncodeSessionStatus(StatusEnded), time.Now().Add(2*time.Second))
+				if sessCtx.Err() != nil {
+					_ = conn.WriteBinary(EncodeSessionStatus(StatusEnded), time.Now().Add(2*time.Second))
+					return nil
+				}
+				if errors.Is(err, ErrTrayUnavailable) {
+					_ = conn.WriteBinary(EncodeSessionStatus(StatusTrayUnavailable), time.Now().Add(2*time.Second))
+				} else {
+					_ = conn.WriteBinary(EncodeSessionStatus(StatusEnded), time.Now().Add(2*time.Second))
+				}
 				return err
 			}
 		}

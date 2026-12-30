@@ -671,6 +671,9 @@ func NewRuntime(cfg Config) (*Runtime, error) {
 			}
 			return req.RequestID, req.ExpiresAt, true
 		},
+		OwnerKeyTrust: func() (string, []string) {
+			return apiSrv.InstallationUUID(), apiSrv.EffectiveAllowedOrigins()
+		},
 		ApproveOwnerKeyRelease: func(ctx context.Context, tenantID, deviceID, requestID string, now time.Time) ([]signedcmd.RootAuthenticator, error) {
 			req, err := ownerKeyApprovals.ConsumeOnTrayApprove(tenantID, deviceID, requestID, now)
 			if err != nil {

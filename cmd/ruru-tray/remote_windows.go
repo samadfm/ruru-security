@@ -281,6 +281,7 @@ func (a *trayApp) triggerRemoteDisconnect() {
 	a.redrawWindow()
 
 	safeGo("remoteDisconnect", func() {
+		a.closeActiveRemotePipe()
 		ack, err := ipc.DisconnectRemoteSession(ipc.ClientOptions{
 			PipeName:    ipc.DefaultUserPipePath,
 			ServiceName: "RuruAgent",

@@ -11,6 +11,8 @@ export const STATUS_AWAITING_CONSENT = 1;
 export const STATUS_ACCEPTED = 2;
 export const STATUS_DENIED = 3;
 export const STATUS_ENDED = 4;
+export const STATUS_NO_USER_SESSION = 5;
+export const STATUS_TRAY_UNAVAILABLE = 6;
 
 export interface DecodedTile {
   x: number;

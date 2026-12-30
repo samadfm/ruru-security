@@ -534,6 +534,10 @@ func (s *Server) RegisteredGETRoutes() []string {
 	return append([]string(nil), s.getRoutes...)
 }
 
+// EffectiveAllowedOrigins returns the exact console origins accepted for sign in
+// and passkey assertions. Agents pin the same list next to the owner roots.
+func (s *Server) EffectiveAllowedOrigins() []string { return s.effectiveAllowedOrigins() }
+
 func (s *Server) effectiveAllowedOrigins() []string {
 	if len(s.deps.AllowedOrigins) > 0 {
 		return s.deps.AllowedOrigins
@@ -1100,6 +1104,7 @@ func (s *Server) registerRoutes() {
 	s.registerVaultRoute(http.MethodPatch, "/api/v1/vault/items/{id}", FeatureFlagVault, withSession, http.HandlerFunc(s.updateVaultItem))
 	s.registerVaultRoute(http.MethodDelete, "/api/v1/vault/items/{id}", FeatureFlagVault, withSession, http.HandlerFunc(s.deleteVaultItem))
 	s.registerVaultRoute(http.MethodPost, "/api/v1/vault/sync", FeatureFlagVault, withSession, http.HandlerFunc(s.syncVault))
+	s.registerVaultRoute(http.MethodPost, "/api/v1/vault/export/plain-authorize", FeatureFlagVault, withSession, http.HandlerFunc(s.authorizeVaultPlainExport))
 	s.registerVaultRoute(http.MethodPost, "/api/v1/vault/recovery/audit", FeatureFlagVault, withSession, http.HandlerFunc(s.auditRecoveryUse))
 	s.registerVaultRoute(http.MethodPost, "/api/v1/vault/rotate", FeatureFlagVault, withSession, http.HandlerFunc(s.rotateVaultKeys))
 	s.registerVaultRoute(http.MethodPost, "/api/v1/vault/client/cvk-rotate", FeatureFlagVault, withSession, http.HandlerFunc(s.rotateClientVaultCVK))

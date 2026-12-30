@@ -149,6 +149,10 @@ func Dial(ctx context.Context, rawURL string, headers http.Header, tlsConfig *tl
 		if cfg.ServerName == "" {
 			cfg.ServerName = u.Hostname()
 		}
+		// The WebSocket handshake below is plain HTTP/1.1 on the raw connection.
+		// A config cloned from an HTTP client transport advertises h2, and the
+		// server would then answer in HTTP/2 frames that this code cannot read.
+		cfg.NextProtos = []string{"http/1.1"}
 		netConn, err = (&tls.Dialer{NetDialer: dialer, Config: cfg}).DialContext(ctx, "tcp", host)
 	} else {
 		netConn, err = dialer.DialContext(ctx, "tcp", host)

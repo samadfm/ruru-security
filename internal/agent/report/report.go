@@ -376,40 +376,56 @@ func (c *Client) CheckOwnerKeyApproval(ctx context.Context) (OwnerKeyApprovalSta
 
 // ApproveOwnerKey tells the server over mTLS that the local user clicked
 // Approve in the tray for requestID and receives the owner passkey roots once.
+// OwnerKeyTrust is what the server releases after the owner passkey and the tray
+// Approve both match: the owner roots plus the installation ID and console
+// origins that signed commands are checked against.
+type OwnerKeyTrust struct {
+	RootAuthenticators []signedcmd.RootAuthenticator `json:"root_authenticators"`
+	InstallationID     string                        `json:"installation_id,omitempty"`
+	AllowedOrigins     []string                      `json:"allowed_origins,omitempty"`
+}
+
 func (c *Client) ApproveOwnerKey(ctx context.Context, requestID string) ([]signedcmd.RootAuthenticator, error) {
+	t, err := c.ApproveOwnerKeyTrust(ctx, requestID)
+	if err != nil {
+		return nil, err
+	}
+	return t.RootAuthenticators, nil
+}
+
+// ApproveOwnerKeyTrust is ApproveOwnerKey plus the installation ID and origins.
+func (c *Client) ApproveOwnerKeyTrust(ctx context.Context, requestID string) (OwnerKeyTrust, error) {
 	body, err := json.Marshal(struct {
 		RequestID string `json:"request_id"`
 	}{RequestID: requestID})
 	if err != nil {
-		return nil, err
+		return OwnerKeyTrust{}, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.Base+"/agent/v1/owner-key-approval/approve", bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return OwnerKeyTrust{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return nil, err
+		return OwnerKeyTrust{}, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
-		return nil, ErrRejected
+		return OwnerKeyTrust{}, ErrRejected
 	}
 	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("owner key approve: status %d", resp.StatusCode)
+		return OwnerKeyTrust{}, fmt.Errorf("owner key approve: status %d", resp.StatusCode)
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	if err != nil {
-		return nil, err
+		return OwnerKeyTrust{}, err
 	}
-	var out struct {
-		RootAuthenticators []signedcmd.RootAuthenticator `json:"root_authenticators"`
-	}
+	var out OwnerKeyTrust
 	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, err
+		return OwnerKeyTrust{}, err
 	}
-	return out.RootAuthenticators, nil
+	return out, nil
 }
 
 // Loop runs the cycle until ctx ends.

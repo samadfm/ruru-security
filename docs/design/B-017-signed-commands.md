@@ -129,3 +129,8 @@ crl_version is returned in every check in response; agents fetch the signed list
 
 ### Next step
 Build order once approved by the owner: R2.2 WebAuthn verification library with test vectors, then R2.1 root and delegation records, then the envelope and executed command store, then 1 safe action end to end (defender.quick_scan), then the dangerous actions with the R2.6 rules.
+
+
+## Residual risk: revocation list freshness (30 Dec 2026)
+
+The agent renews the revocation list freshness time on every check in when the server reports the same list version over the pinned mutual TLS connection and a sane server time. The 7 day window (R2.9) therefore proves that the verified server connection is alive. It does not stop a fully compromised server from freezing the list version to hide a newer revocation. Defending against that needs a root signed next_update inside the list and a periodic owner signature, which is not practical for a single owner. Tracked in the backlog. The agent fails closed (refuses all pending commands) when the server announces a newer list that cannot be fetched or verified, or reports an older list than the one held.

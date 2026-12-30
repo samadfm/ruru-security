@@ -87,8 +87,15 @@ func (h *Handler) ownerKeyApprovalApprove(w http.ResponseWriter, r *http.Request
 		http.Error(w, `{"error":"no matching owner key approval"}`, http.StatusNotFound)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]any{
+	out := map[string]any{
 		"root_authenticators": roots,
-	})
+	}
+	if h.OwnerKeyTrust != nil {
+		if instID, origins := h.OwnerKeyTrust(); instID != "" {
+			out["installation_id"] = instID
+			out["allowed_origins"] = origins
+		}
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
 }

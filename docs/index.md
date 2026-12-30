@@ -1,6 +1,6 @@
 # Ruru Documentation
 
-Welcome to the Ruru documentation. Ruru is open source, self hosted endpoint protection and management for small businesses and managed service providers.
+Welcome to the Ruru documentation. Ruru is open source, self hosted endpoint defense and remote management for businesses: endpoint protection, RMM, remote desktop and a password vault.
 
 ## Getting started
 
@@ -41,7 +41,6 @@ Welcome to the Ruru documentation. Ruru is open source, self hosted endpoint pro
 | Audience | Guide |
 |----------|-------|
 | Client users (business employees) | [Client user guide](user-guide-client.md) |
-| Home users (personal devices) | [Home user guide](user-guide-home.md) |
 
 ## Reference
 

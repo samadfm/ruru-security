@@ -30,6 +30,12 @@ type ownerKeyApprovalClient interface {
 	ApproveOwnerKey(ctx context.Context, requestID string) ([]signedcmd.RootAuthenticator, error)
 }
 
+// ownerKeyTrustClient is implemented by the real server client: it also returns
+// the installation ID and console origins that signed commands are checked against.
+type ownerKeyTrustClient interface {
+	ApproveOwnerKeyTrust(ctx context.Context, requestID string) (report.OwnerKeyTrust, error)
+}
+
 type ownerKeyAuditEvent struct {
 	At        string `json:"at"`
 	Action    string `json:"action"`
@@ -77,7 +83,7 @@ func (a *ownerKeyApprover) PollPending(ctx context.Context) error {
 		return nil
 	}
 	a.mu.Lock()
-	hasRoots := len(a.id.RootAuthenticators) > 0
+	hasRoots := a.trustComplete()
 	a.mu.Unlock()
 	if hasRoots {
 		a.mu.Lock()
@@ -101,7 +107,7 @@ func (a *ownerKeyApprover) PollPending(ctx context.Context) error {
 		}
 	}
 	a.mu.Lock()
-	if len(a.id.RootAuthenticators) > 0 {
+	if a.trustComplete() {
 		next = nil
 	}
 	a.pending = next
@@ -132,7 +138,7 @@ func (a *ownerKeyApprover) ApproveOwnerKey(requestID string) (ipc.OwnerKeyAck, *
 	}
 
 	a.mu.Lock()
-	if len(a.id.RootAuthenticators) > 0 {
+	if a.trustComplete() {
 		a.pending = nil
 		a.mu.Unlock()
 		if a.cache != nil {
@@ -148,7 +154,15 @@ func (a *ownerKeyApprover) ApproveOwnerKey(requestID string) (ipc.OwnerKeyAck, *
 
 	ctx, cancel := context.WithTimeout(context.Background(), ownerKeyApproveTimeout)
 	defer cancel()
-	roots, err := a.client.ApproveOwnerKey(ctx, reqID)
+	var trust report.OwnerKeyTrust
+	var roots []signedcmd.RootAuthenticator
+	var err error
+	if tc, ok := a.client.(ownerKeyTrustClient); ok {
+		trust, err = tc.ApproveOwnerKeyTrust(ctx, reqID)
+		roots = trust.RootAuthenticators
+	} else {
+		roots, err = a.client.ApproveOwnerKey(ctx, reqID)
+	}
 	if err != nil {
 		return ipc.OwnerKeyAck{}, &ipc.Error{Code: ipc.ErrInternal, Message: "could not complete owner key approval"}
 	}
@@ -161,7 +175,7 @@ func (a *ownerKeyApprover) ApproveOwnerKey(requestID string) (ipc.OwnerKeyAck, *
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	// Re-check under lock so existing roots can never be overwritten.
-	if len(a.id.RootAuthenticators) > 0 {
+	if a.trustComplete() {
 		a.pending = nil
 		if a.cache != nil {
 			a.cache.SetOwnerKeyApproval(nil)
@@ -169,10 +183,40 @@ func (a *ownerKeyApprover) ApproveOwnerKey(requestID string) (ipc.OwnerKeyAck, *
 		return ipc.OwnerKeyAck{}, &ipc.Error{Code: ipc.ErrAccess, Message: "owner key is already pinned on this computer"}
 	}
 	prevRoots := a.id.RootAuthenticators
-	a.id.RootAuthenticators = cleanRoots
+	prevInstall := a.id.InstallationID
+	prevOrigins := a.id.AllowedOrigins
+	if len(prevRoots) > 0 {
+		// Repair of an older enrollment: the owner roots are already pinned. They
+		// must be exactly the roots the server releases now, and only the missing
+		// installation ID and origins are filled in. Pinned roots never change.
+		if !sameOwnerRoots(prevRoots, cleanRoots) {
+			return ipc.OwnerKeyAck{}, &ipc.Error{Code: ipc.ErrAccess, Message: "owner keys do not match the keys already pinned on this computer"}
+		}
+	} else {
+		a.id.RootAuthenticators = cleanRoots
+	}
+	// An older server sends no installation ID: pin the roots only, as before.
+	if trust.InstallationID != "" && a.id.InstallationID == "" {
+		if !ipc.IsUUID(strings.TrimSpace(trust.InstallationID)) {
+			a.id.RootAuthenticators = prevRoots
+			return ipc.OwnerKeyAck{}, &ipc.Error{Code: ipc.ErrBadRequest, Message: "the server did not send a valid installation ID"}
+		}
+		a.id.InstallationID = strings.ToLower(strings.TrimSpace(trust.InstallationID))
+	}
+	if trust.InstallationID != "" && len(a.id.AllowedOrigins) == 0 {
+		origins, oerr := cleanOwnerOrigins(trust.AllowedOrigins)
+		if oerr != nil {
+			a.id.RootAuthenticators = prevRoots
+			a.id.InstallationID = prevInstall
+			return ipc.OwnerKeyAck{}, &ipc.Error{Code: ipc.ErrBadRequest, Message: oerr.Error()}
+		}
+		a.id.AllowedOrigins = origins
+	}
 	if a.dataDir != "" {
 		if err := state.Save(a.dataDir, a.id, now); err != nil {
 			a.id.RootAuthenticators = prevRoots
+			a.id.InstallationID = prevInstall
+			a.id.AllowedOrigins = prevOrigins
 			return ipc.OwnerKeyAck{}, &ipc.Error{Code: ipc.ErrInternal, Message: "could not save pinned owner key"}
 		}
 		if err := writeOwnerKeyAuditEvent(a.dataDir, ownerKeyAuditEvent{

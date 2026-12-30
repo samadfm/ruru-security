@@ -23,6 +23,8 @@ const (
 	StatusAccepted        byte = 2
 	StatusDenied          byte = 3
 	StatusEnded           byte = 4
+	StatusNoUserSession   byte = 5
+	StatusTrayUnavailable byte = 6
 )
 
 // Mouse button codes for MsgTypeMouseButton.
@@ -270,7 +272,7 @@ func DecodeSessionStatus(data []byte) (SessionStatusMessage, error) {
 	if len(data) != 2 || data[0] != MsgTypeSessionStatus {
 		return SessionStatusMessage{}, ErrInvalidMessage
 	}
-	if data[1] < StatusAwaitingConsent || data[1] > StatusEnded {
+	if data[1] < StatusAwaitingConsent || data[1] > StatusTrayUnavailable {
 		return SessionStatusMessage{}, ErrInvalidMessage
 	}
 	return SessionStatusMessage{Status: data[1]}, nil

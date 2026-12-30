@@ -4,8 +4,10 @@ package remotedesktop
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"image"
 	"image/color"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -285,5 +287,199 @@ func TestRunSessionDeniedSendsStatusDeniedAndCloses(t *testing.T) {
 	case <-done:
 	case <-time.After(2 * time.Second):
 		t.Fatal("RunSession did not exit after DenyRemoteConsent")
+	}
+}
+
+type failingConnector struct {
+	err error
+}
+
+func (f failingConnector) Connect(_ context.Context) (DesktopSession, error) {
+	return nil, f.err
+}
+
+func TestRunSessionFailsClearlyWhenTrayAbsentOrNoUserLoggedIn(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		connErr    error
+		wantStatus byte
+	}{
+		{name: "no_user_logged_in", connErr: ErrNoInteractiveUser, wantStatus: StatusNoUserSession},
+		{name: "tray_absent", connErr: ErrTrayUnavailable, wantStatus: StatusTrayUnavailable},
+	}
+
+	for _, tc := range cases {
+		tc := tc
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			now := time.Now().UTC()
+			const (
+				tenantID   = "11111111-1111-4111-8111-111111111111"
+				deviceID   = "22222222-2222-4222-8222-222222222222"
+				sessionID  = "55555555-5555-4555-8555-555555555555"
+				sessionKey = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789-"
+			)
+
+			hub := remoterelay.NewHub(remoterelay.Config{Now: func() time.Time { return now }})
+			if err := hub.Register(remoterelay.SessionMeta{
+				ID: sessionID, TenantID: tenantID, DeviceID: deviceID,
+				KeySHA256: sha256.Sum256([]byte(sessionKey)),
+				StartedAt: now, ExpiresAt: now.Add(10 * time.Minute),
+			}); err != nil {
+				t.Fatalf("Register: %v", err)
+			}
+
+			mux := http.NewServeMux()
+			mux.HandleFunc("GET /console/{sessionID}/ws", func(w http.ResponseWriter, r *http.Request) {
+				hub.ServeConsole(w, r, tenantID, r.PathValue("sessionID"))
+			})
+			mux.HandleFunc("GET /agent/v1/remote-sessions/{sessionID}/ws", func(w http.ResponseWriter, r *http.Request) {
+				hub.ServeAgent(w, r, tenantID, deviceID, r.PathValue("sessionID"))
+			})
+			ts := httptest.NewServer(mux)
+			defer ts.Close()
+			wsBase := "ws" + strings.TrimPrefix(ts.URL, "http")
+
+			mgr := NewManager(Config{
+				Connector: failingConnector{err: tc.connErr},
+			})
+
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+
+			consoleConn, _, err := remotews.Dial(ctx, wsBase+"/console/"+sessionID+"/ws", nil, nil)
+			if err != nil {
+				t.Fatalf("Dial console: %v", err)
+			}
+			defer func() { _ = consoleConn.Close(remotews.CloseNormal, "") }()
+
+			runErrCh := make(chan error, 1)
+			go func() {
+				runErrCh <- mgr.RunSession(ctx, SessionRequest{
+					SessionID: sessionID, SessionKey: sessionKey, Mode: "unattended",
+					TechnicianName: "Sam", ClientName: "Acme", ServerBase: ts.URL,
+				})
+			}()
+
+			msg, err := consoleConn.ReadBinary(64<<10, time.Now().Add(2*time.Second))
+			if err != nil {
+				t.Fatalf("ReadBinary status: %v", err)
+			}
+			st, err := DecodeSessionStatus(msg)
+			if err != nil || st.Status != tc.wantStatus {
+				t.Fatalf("expected status %d, got %+v err=%v", tc.wantStatus, st, err)
+			}
+
+			select {
+			case err := <-runErrCh:
+				if !errors.Is(err, tc.connErr) {
+					t.Fatalf("expected RunSession error %v, got %v", tc.connErr, err)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("RunSession did not return after desktop connect failure")
+			}
+		})
+	}
+}
+
+type trackedPipeConnector struct {
+	capturer Capturer
+	input    InputApplier
+	trayDone chan struct{}
+}
+
+func (c *trackedPipeConnector) Connect(ctx context.Context) (DesktopSession, error) {
+	srvEnd, trayEnd := net.Pipe()
+	go func() {
+		defer close(c.trayDone)
+		defer func() { _ = trayEnd.Close() }()
+		_ = ServeDesktopIPC(ctx, trayEnd, c.capturer, c.input)
+	}()
+	return NewPipeDesktopSession(srvEnd), nil
+}
+
+func TestRunSessionConsoleDisconnectClosesTrayIPC(t *testing.T) {
+	t.Parallel()
+
+	now := time.Now().UTC()
+	const (
+		tenantID   = "11111111-1111-4111-8111-111111111111"
+		deviceID   = "22222222-2222-4222-8222-222222222222"
+		sessionID  = "66666666-6666-4666-8666-666666666666"
+		sessionKey = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef0123456789-"
+	)
+
+	hub := remoterelay.NewHub(remoterelay.Config{Now: func() time.Time { return now }})
+	_ = hub.Register(remoterelay.SessionMeta{
+		ID: sessionID, TenantID: tenantID, DeviceID: deviceID,
+		KeySHA256: sha256.Sum256([]byte(sessionKey)),
+		StartedAt: now, ExpiresAt: now.Add(10 * time.Minute),
+	})
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /console/{sessionID}/ws", func(w http.ResponseWriter, r *http.Request) {
+		hub.ServeConsole(w, r, tenantID, r.PathValue("sessionID"))
+	})
+	mux.HandleFunc("GET /agent/v1/remote-sessions/{sessionID}/ws", func(w http.ResponseWriter, r *http.Request) {
+		hub.ServeAgent(w, r, tenantID, deviceID, r.PathValue("sessionID"))
+	})
+	ts := httptest.NewServer(mux)
+	defer ts.Close()
+	wsBase := "ws" + strings.TrimPrefix(ts.URL, "http")
+
+	conn := &trackedPipeConnector{
+		capturer: &fakeCapturer{},
+		input:    &fakeInput{},
+		trayDone: make(chan struct{}),
+	}
+	mgr := NewManager(Config{Connector: conn, MaxFPS: 10})
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	consoleConn, _, err := remotews.Dial(ctx, wsBase+"/console/"+sessionID+"/ws", nil, nil)
+	if err != nil {
+		t.Fatalf("Dial console: %v", err)
+	}
+
+	runDone := make(chan struct{})
+	go func() {
+		defer close(runDone)
+		_ = mgr.RunSession(ctx, SessionRequest{
+			SessionID: sessionID, SessionKey: sessionKey, Mode: "unattended",
+			TechnicianName: "Sam", ClientName: "Acme", ServerBase: ts.URL,
+		})
+	}()
+
+	// Expect StatusAccepted then initial keyframe.
+	msg1, err := consoleConn.ReadBinary(64<<10, time.Now().Add(2*time.Second))
+	if err != nil {
+		t.Fatalf("ReadBinary accepted: %v", err)
+	}
+	if st, err := DecodeSessionStatus(msg1); err != nil || st.Status != StatusAccepted {
+		t.Fatalf("expected StatusAccepted, got %+v err=%v", st, err)
+	}
+	if _, err := consoleConn.ReadBinary(2<<20, time.Now().Add(2*time.Second)); err != nil {
+		t.Fatalf("ReadBinary frame: %v", err)
+	}
+
+	// Admin disconnects from the console side.
+	_ = consoleConn.Close(remotews.CloseNormal, "ended by admin")
+
+	select {
+	case <-conn.trayDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("tray IPC worker did not close after console disconnected")
+	}
+	select {
+	case <-runDone:
+	case <-time.After(2 * time.Second):
+		t.Fatal("RunSession did not exit after console disconnected")
+	}
+	if st := mgr.LocalIPCStatus(); st.ActiveSession != nil {
+		t.Fatalf("expected active session cleared after console disconnect, got %+v", st.ActiveSession)
 	}
 }

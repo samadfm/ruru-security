@@ -28,6 +28,7 @@ const (
 type Config struct {
 	Now            func() time.Time
 	OnDisconnect   func(sessionID string)
+	Connector      DesktopConnector
 	Capturer       Capturer
 	Input          InputApplier
 	ConsentTimeout time.Duration
@@ -42,8 +43,7 @@ type Manager struct {
 	mu             sync.RWMutex
 	nowFn          func() time.Time
 	onDisconnect   func(sessionID string)
-	capturer       Capturer
-	input          InputApplier
+	connector      DesktopConnector
 	consentTimeout time.Duration
 	maxFPS         int
 	inputRateLimit float64
@@ -61,13 +61,16 @@ func NewManager(cfg Config) *Manager {
 	if nowFn == nil {
 		nowFn = time.Now
 	}
-	capturer := cfg.Capturer
-	if capturer == nil {
-		capturer = NewOSCapturer()
-	}
-	input := cfg.Input
-	if input == nil {
-		input = NewOSInputApplier()
+	connector := cfg.Connector
+	if connector == nil {
+		if cfg.Capturer != nil || cfg.Input != nil {
+			connector = &inProcessPipeConnector{
+				capturer: cfg.Capturer,
+				input:    cfg.Input,
+			}
+		} else {
+			connector = NewOSDesktopConnector()
+		}
 	}
 	consentTimeout := cfg.ConsentTimeout
 	if consentTimeout <= 0 {
@@ -88,8 +91,7 @@ func NewManager(cfg Config) *Manager {
 	return &Manager{
 		nowFn:          nowFn,
 		onDisconnect:   cfg.OnDisconnect,
-		capturer:       capturer,
-		input:          input,
+		connector:      connector,
 		consentTimeout: consentTimeout,
 		maxFPS:         maxFPS,
 		inputRateLimit: inputRate,

@@ -148,7 +148,10 @@ type Handler struct {
 	LookupRelease          func(ctx context.Context, releaseID string) (storageDir string, allowedArtifacts []string, ok bool)
 	CheckOwnerKeyApproval  func(ctx context.Context, tenantID, deviceID string, now time.Time) (requestID string, expiresAt time.Time, pending bool)
 	ApproveOwnerKeyRelease func(ctx context.Context, tenantID, deviceID, requestID string, now time.Time) ([]signedcmd.RootAuthenticator, error)
-	RemoteRelay            *remoterelay.Hub
+	// OwnerKeyTrust returns the installation ID and the exact console origins the
+	// agent must pin together with the owner roots, so signed commands verify.
+	OwnerKeyTrust func() (installationID string, allowedOrigins []string)
+	RemoteRelay   *remoterelay.Hub
 
 	mu                   gosync.Mutex
 	last                 map[string]time.Time

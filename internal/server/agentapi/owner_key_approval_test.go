@@ -58,6 +58,9 @@ func TestAgentOwnerKeyApprovalRoutes(t *testing.T) {
 	h := &Handler{
 		Store: &stubDetectionStore{},
 		Now:   func() time.Time { return now },
+		OwnerKeyTrust: func() (string, []string) {
+			return "44444444-4444-4444-8444-444444444444", []string{"https://localhost:8443"}
+		},
 		CheckOwnerKeyApproval: func(_ context.Context, tid, did string, at time.Time) (string, time.Time, bool) {
 			req, ok := approvals.PendingForDevice(tid, did, at)
 			if !ok {
@@ -131,12 +134,17 @@ func TestAgentOwnerKeyApprovalRoutes(t *testing.T) {
 	}
 	var rel struct {
 		RootAuthenticators []signedcmd.RootAuthenticator `json:"root_authenticators"`
+		InstallationID     string                        `json:"installation_id"`
+		AllowedOrigins     []string                      `json:"allowed_origins"`
 	}
 	if err := json.Unmarshal(recApprove.Body.Bytes(), &rel); err != nil {
 		t.Fatalf("unmarshal release: %v", err)
 	}
 	if len(rel.RootAuthenticators) != 1 || rel.RootAuthenticators[0].KeyID != "root-cred-1" {
 		t.Fatalf("released roots = %+v, want root-cred-1", rel.RootAuthenticators)
+	}
+	if rel.InstallationID != "44444444-4444-4444-8444-444444444444" || len(rel.AllowedOrigins) != 1 || rel.AllowedOrigins[0] != "https://localhost:8443" {
+		t.Fatalf("trust fields = %q %v", rel.InstallationID, rel.AllowedOrigins)
 	}
 
 	// 6. Replay of POST approve must fail with 404.

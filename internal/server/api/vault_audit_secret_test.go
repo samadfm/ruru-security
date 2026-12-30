@@ -343,7 +343,7 @@ func TestVaultUpdateDeleteRevealNoAuditSecret(t *testing.T) {
 		t.Fatalf("update vault item: expected 501, got %d: %s", rec.Code, rec.Body.String())
 	}
 
-	// Delete is not implemented: no data change, no audit.
+	// Delete without vault_header_id is rejected cleanly with 400.
 	req = httptest.NewRequest(http.MethodDelete, "/api/v1/vault/items/"+fakeID, nil)
 	req.AddCookie(auth.BuildSessionCookie(ownerCookieTok))
 	req.Header.Set("Origin", rp.Origin)
@@ -352,8 +352,8 @@ func TestVaultUpdateDeleteRevealNoAuditSecret(t *testing.T) {
 	req.Header.Set(auth.CSRFHeaderName, ownerCSRF)
 	rec = httptest.NewRecorder()
 	srv.Handler().ServeHTTP(rec, req)
-	if rec.Code != http.StatusNotImplemented {
-		t.Fatalf("delete vault item: expected 501, got %d: %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("delete vault item without vault_header_id: expected 400, got %d: %s", rec.Code, rec.Body.String())
 	}
 
 	// No vault entry reveal route exists.

@@ -88,3 +88,45 @@ export function generatePassphrase(words: readonly string[], separator = '-'): s
   }
   return words.join(separator);
 }
+
+// Plain English wordlist (128 distinct easy-to-spell words) for client-side
+// random passphrase generation without any external dependency.
+const passphraseWords: readonly string[] = [
+  'acorn', 'alder', 'amber', 'anchor', 'apple', 'apron', 'arch', 'arrow',
+  'aspen', 'atlas', 'autumn', 'badge', 'baker', 'basil', 'beacon', 'berry',
+  'birch', 'blanket', 'blossom', 'boulder', 'branch', 'breeze', 'bridge', 'brook',
+  'cabin', 'cactus', 'cairn', 'candle', 'canyon', 'cedar', 'chalk', 'cherry',
+  'cider', 'cliff', 'cloud', 'clover', 'cobble', 'comet', 'compass', 'copper',
+  'coral', 'cottage', 'crane', 'creek', 'crest', 'cricket', 'crocus', 'crystal',
+  'daisy', 'delta', 'dewdrop', 'dolphin', 'drift', 'dune', 'eagle', 'ember',
+  'falcon', 'feather', 'fennel', 'fern', 'field', 'finch', 'flint', 'forest',
+  'fossil', 'frost', 'garden', 'garnet', 'geyser', 'glacier', 'glade', 'granite',
+  'gravel', 'harbor', 'harvest', 'hazel', 'heather', 'heron', 'hilltop', 'hollow',
+  'honey', 'horizon', 'island', 'ivory', 'jasper', 'juniper', 'kauri', 'kettle',
+  'kestrel', 'lagoon', 'lantern', 'larch', 'laurel', 'lemon', 'lichen', 'linden',
+  'linen', 'lotus', 'magnet', 'maple', 'marble', 'marsh', 'meadow', 'melon',
+  'mint', 'mist', 'moss', 'nectar', 'nickel', 'nutmeg', 'oak', 'oasis',
+  'ochre', 'olive', 'opal', 'orchard', 'osprey', 'otter', 'pebble', 'pepper',
+  'petrel', 'pine', 'planet', 'plover', 'poplar', 'quartz', 'quince', 'rain',
+];
+
+// Generates a random passphrase of 3 to 10 words using rejection-sampled
+// crypto.getRandomValues.
+export function generateRandomPassphrase(wordCount = 4, separator = '-'): string {
+  if (!Number.isInteger(wordCount) || wordCount < 3 || wordCount > 10) {
+    throw new Error('Passphrase word count must be an integer between 3 and 10');
+  }
+  const chosen: string[] = [];
+  for (let i = 0; i < wordCount; i++) {
+    chosen.push(passphraseWords[randomIndex(passphraseWords.length)]!);
+  }
+  return generatePassphrase(chosen, separator);
+}
+
+export function passwordStrengthLabel(score: number): string {
+  if (score <= 0) return 'Very weak';
+  if (score === 1) return 'Weak';
+  if (score === 2) return 'Fair';
+  if (score === 3) return 'Strong';
+  return 'Very strong';
+}

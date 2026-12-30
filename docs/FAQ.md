@@ -4,19 +4,18 @@
 
 ### What is Ruru?
 
-Ruru is open source, self hosted endpoint protection and management for small businesses and managed service providers. You run the server on your own hardware or cloud VM. Agents on Windows, Linux, and macOS connect out to the server over mutual TLS. Admins control everything from the server's web console.
+Ruru Security is an open source, self hosted endpoint defense and remote management platform: endpoint protection, RMM, remote desktop and a password vault in one console. You run the server on your own hardware or cloud VM. Agents on Windows, Linux, and macOS connect out to the server over mutual TLS. Admins control everything from the server's web console.
 
 ### Who is Ruru for?
 
 - Small and medium businesses that want to manage their own security
-- Managed service providers (MSPs) managing multiple client companies
 - IT teams that want a self hosted alternative to cloud only platforms
 
 ### Is Ruru free?
 
 The **Community edition** is free, open source (AGPL v3), and self hosted. It includes the full protection feature set: Microsoft Defender management, EDR alerts, USB control, web filtering (malware and phishing), host firewall, Windows Update patching, security score, inventory, audit log, MFA with passkeys, and OIDC single sign on.
 
-Paid editions (Business, Provider) add SAML/SCIM, advanced reports, compliance packs, high availability, white label branding, multi tenant Provider console, and priority support. **Protection itself is never paywalled.**
+The planned paid Business edition adds SAML/SCIM, advanced reports, compliance packs, high availability and priority support. **Protection itself is never paywalled.**
 
 ### What does "self hosted" mean?
 
@@ -228,10 +227,6 @@ Yes. Security does not depend on attackers not knowing how Ruru works. It depend
 - **Posture catalogue, detection rules, RES schema, API clients**: Apache 2.0
 - **Paid features**: Separate `ee/` folder under commercial licence
 
-### Can I run Ruru for my clients as an MSP?
-
-Yes. The Community edition allows you to create multiple Clients (tenants) and manage them from one server. Each Client has complete data isolation.
-
 ### What if I modify Ruru and offer it as a hosted service?
 
 The AGPL v3 requires you to offer the corresponding source code (including your changes) to users of your modified version. Read the licence for exact terms.
@@ -282,7 +277,7 @@ Email `security@ruru.security`. Do not open a public issue. See `SECURITY.md` fo
 
 ### Is there commercial support?
 
-Paid editions (Business, Provider) include email support with response time commitments. Community edition is community supported via GitHub.
+The planned Business edition includes email support with response time commitments. Community edition is community supported via GitHub.
 
 ## Preview and Beta features
 

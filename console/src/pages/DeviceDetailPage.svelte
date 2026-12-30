@@ -47,6 +47,8 @@
     STATUS_AWAITING_CONSENT,
     STATUS_DENIED,
     STATUS_ENDED,
+    STATUS_NO_USER_SESSION,
+    STATUS_TRAY_UNAVAILABLE,
     decodeRemoteFrame,
     decodeRemoteStatus,
     domKeyToWindowsVK,
@@ -119,7 +121,7 @@
   let remoteSessionNotice = $state('');
   let remoteWs = $state<WebSocket | null>(null);
   let remoteCanvas = $state<HTMLCanvasElement | null>(null);
-  let remoteViewerStatus = $state<'idle' | 'connecting' | 'awaiting_consent' | 'connected' | 'denied' | 'ended'>('idle');
+  let remoteViewerStatus = $state<'idle' | 'connecting' | 'awaiting_consent' | 'connected' | 'denied' | 'unavailable' | 'ended'>('idle');
   let remoteScreenWidth = $state(0);
   let remoteScreenHeight = $state(0);
   let lastPointerMoveAt = 0;
@@ -410,6 +412,16 @@
           remoteSessionNotice = '';
           remoteSessionErr = 'The user at the device denied the remote desktop request.';
           closeRemoteSocket();
+        } else if (st === STATUS_NO_USER_SESSION) {
+          remoteViewerStatus = 'unavailable';
+          remoteSessionNotice = '';
+          remoteSessionErr = 'No user is currently signed in on this computer. Sign in to Windows before starting a remote desktop session.';
+          closeRemoteSocket();
+        } else if (st === STATUS_TRAY_UNAVAILABLE) {
+          remoteViewerStatus = 'unavailable';
+          remoteSessionNotice = '';
+          remoteSessionErr = 'The Ruru tray app is not running in the signed in user session, so the desktop cannot be captured.';
+          closeRemoteSocket();
         } else if (st === STATUS_ENDED) {
           remoteViewerStatus = 'ended';
           remoteSessionNotice = 'Remote session ended.';
@@ -424,7 +436,7 @@
     };
 
     ws.onerror = () => {
-      if (remoteViewerStatus !== 'denied' && remoteViewerStatus !== 'ended') {
+      if (remoteViewerStatus !== 'denied' && remoteViewerStatus !== 'unavailable' && remoteViewerStatus !== 'ended') {
         remoteSessionErr = 'Remote desktop connection closed unexpectedly.';
       }
     };
@@ -456,7 +468,7 @@
         await coSignPendingCommand(clientId, created.command_id, created.challenge_b64url, created.command_envelope);
       }
       activeRemoteSession = created;
-      remoteSessionNotice = 'Connecting to remote desktop session…';
+      remoteSessionNotice = `Connecting to ${device.hostname}…`;
       connectRemoteViewer(created.id);
       await loadRemoteSessions();
     } catch (e) {
@@ -2493,31 +2505,35 @@
           <div class="remote-viewer-bar">
             <span class="meta-line">
               {#if remoteViewerStatus === 'connecting'}
-                Connecting to device…
+                Connecting to {device.hostname}… waiting for the Ruru agent on that computer to join the session.
               {:else if remoteViewerStatus === 'awaiting_consent'}
                 Waiting for user consent on device…
               {:else if remoteViewerStatus === 'connected'}
                 Connected ({remoteScreenWidth > 0 ? `${remoteScreenWidth} × ${remoteScreenHeight}` : 'awaiting first frame'})
               {:else if remoteViewerStatus === 'denied'}
                 Request denied by user
+              {:else if remoteViewerStatus === 'unavailable'}
+                Desktop unavailable
               {:else}
                 Session ended
               {/if}
             </span>
           </div>
-          <canvas
-            bind:this={remoteCanvas}
-            class="remote-viewer-canvas"
-            tabindex="0"
-            aria-label="Remote desktop screen"
-            onpointermove={handleRemotePointerMove}
-            onpointerdown={handleRemotePointerDown}
-            onpointerup={handleRemotePointerUp}
-            onwheel={handleRemoteWheel}
-            oncontextmenu={(e) => e.preventDefault()}
-            onkeydown={handleRemoteKeyDown}
-            onkeyup={handleRemoteKeyUp}
-          ></canvas>
+          {#if remoteViewerStatus !== 'unavailable' && remoteViewerStatus !== 'denied'}
+            <canvas
+              bind:this={remoteCanvas}
+              class="remote-viewer-canvas"
+              tabindex="0"
+              aria-label="Remote desktop screen"
+              onpointermove={handleRemotePointerMove}
+              onpointerdown={handleRemotePointerDown}
+              onpointerup={handleRemotePointerUp}
+              onwheel={handleRemoteWheel}
+              oncontextmenu={(e) => e.preventDefault()}
+              onkeydown={handleRemoteKeyDown}
+              onkeyup={handleRemoteKeyUp}
+            ></canvas>
+          {/if}
         </div>
       {/if}
       <h4 style="margin-top: var(--glass-space-4)">Past sessions</h4>

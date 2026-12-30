@@ -125,3 +125,165 @@ func TestTrayVaultCryptoReusesPasswordVaultAndNeverLeaksSecrets(t *testing.T) {
 		t.Fatalf("tabVault heights invalid: 100%%=%d 150%%=%d", h100, h150)
 	}
 }
+
+func TestTrayVaultEndToEndItemsTrashFoldersFavouritesAndOfflineCache(t *testing.T) {
+	dir := t.TempDir()
+	deviceKey, err := loadOrCreateTrayDeviceKey(dir)
+	if err != nil {
+		t.Fatalf("loadOrCreateTrayDeviceKey: %v", err)
+	}
+	defer zeroBytes(deviceKey)
+
+	const masterPw = "correct-horse-battery-staple"
+	now := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
+	rec, _, err := createVaultWithDeviceKey("personal", "", masterPw, masterPw, deviceKey, now)
+	if err != nil {
+		t.Fatalf("createVaultWithDeviceKey: %v", err)
+	}
+
+	if _, err := unlockLocalVault(rec, deviceKey, "wrong-password-123"); err == nil {
+		t.Fatal("expected wrong master password to fail unlock")
+	}
+	vek, err := unlockLocalVault(rec, deviceKey, masterPw)
+	if err != nil {
+		t.Fatalf("unlockLocalVault: %v", err)
+	}
+	defer zeroBytes(vek)
+
+	nowIso := now.Format(time.RFC3339)
+	encLogin, err := encryptTrayVaultItem(vek, "item-1", "password", trayVaultItemPayload{
+		Name:       "Work Portal",
+		Folder:     "Work",
+		Favourite:  true,
+		Username:   "sam@example.nz",
+		Password:   "SuperSecretPass!99",
+		URL:        "https://portal.example.nz",
+		TOTPSecret: "JBSWY3DPEHPK3PXP",
+		Notes:      "Admin login",
+	}, nowIso, nowIso, "")
+	if err != nil {
+		t.Fatalf("encryptTrayVaultItem login: %v", err)
+	}
+	encNote, err := encryptTrayVaultItem(vek, "item-2", "note", trayVaultItemPayload{
+		Name:   "Recovery Codes",
+		Folder: "Security",
+		Notes:  "Offline backup codes",
+	}, nowIso, nowIso, nowIso)
+	if err != nil {
+		t.Fatalf("encryptTrayVaultItem trashed note: %v", err)
+	}
+
+	if err := saveEncryptedVaultItems(dir, rec.ID, []trayEncryptedVaultItem{encLogin, encNote}); err != nil {
+		t.Fatalf("saveEncryptedVaultItems: %v", err)
+	}
+	loadedEnc, err := loadEncryptedVaultItems(dir, rec.ID)
+	if err != nil || len(loadedEnc) != 2 {
+		t.Fatalf("loadEncryptedVaultItems = (%d, %v), want 2", len(loadedEnc), err)
+	}
+	rawDisk, _ := json.Marshal(loadedEnc)
+	if strings.Contains(string(rawDisk), "SuperSecretPass!99") || strings.Contains(string(rawDisk), "Offline backup codes") {
+		t.Fatal("offline encrypted item cache must never store plaintext secrets")
+	}
+
+	var dec []trayDecryptedVaultItem
+	for _, e := range loadedEnc {
+		d, derr := decryptTrayVaultItem(vek, e)
+		if derr != nil {
+			t.Fatalf("decryptTrayVaultItem(%s): %v", e.ID, derr)
+		}
+		dec = append(dec, d)
+	}
+
+	if got := filterTrayVaultItems(dec, vaultFilterAll, "", ""); len(got) != 1 {
+		t.Fatalf("all filter got %d, want 1", len(got))
+	}
+	if got := filterTrayVaultItems(dec, vaultFilterFavourites, "", ""); len(got) != 1 {
+		t.Fatalf("favourites filter got %d, want 1", len(got))
+	}
+	if got := filterTrayVaultItems(dec, vaultFilterFolder, "Work", ""); len(got) != 1 {
+		t.Fatalf("folder filter got %d, want 1", len(got))
+	}
+	if got := filterTrayVaultItems(dec, vaultFilterTrash, "", ""); len(got) != 1 {
+		t.Fatalf("trash filter got %d, want 1", len(got))
+	}
+	if got := filterTrayVaultItems(dec, vaultFilterAll, "", "portal.example.nz"); len(got) != 1 {
+		t.Fatalf("search filter got %d, want 1", len(got))
+	}
+	folders := collectTrayVaultFolders(dec)
+	if len(folders) != 1 || folders[0] != "Work" {
+		t.Fatalf("collectTrayVaultFolders = %v, want [Work]", folders)
+	}
+}
+
+func TestTrayVaultGeneratorStrengthAndTOTP(t *testing.T) {
+	cfg := defaultTrayGeneratorConfig()
+	pw, err := generateTrayPassword(cfg)
+	if err != nil || len(pw) != 20 {
+		t.Fatalf("generateTrayPassword = (%q, %v), want len 20", pw, err)
+	}
+	score, label := trayPasswordStrength(pw)
+	if score < 3 || label == "" {
+		t.Fatalf("unexpected strength for generated password: %d %q", score, label)
+	}
+
+	cfg.Passphrase = true
+	cfg.WordCount = 5
+	phrase, err := generateTrayPassword(cfg)
+	if err != nil || len(strings.Split(phrase, "-")) != 5 {
+		t.Fatalf("generateTrayPassword passphrase = (%q, %v), want 5 words", phrase, err)
+	}
+
+	code, rem, err := computeTrayTOTP("JBSWY3DPEHPK3PXP", time.Unix(59, 0))
+	if err != nil || len(code) != 6 || rem <= 0 || rem > 30 {
+		t.Fatalf("computeTrayTOTP = (%q, %d, %v)", code, rem, err)
+	}
+}
+
+func TestTrayVaultImportExportAndDuplicateDetection(t *testing.T) {
+	now := time.Date(2026, 12, 30, 10, 0, 0, 0, time.UTC)
+	existing := []trayDecryptedVaultItem{
+		{
+			ID:   "ex-1",
+			Type: "password",
+			Payload: trayVaultItemPayload{
+				Name:     "Git Hosting",
+				Username: "dev@example.nz",
+				Password: "OldPassword!1234",
+				URL:      "https://git.example.nz/login",
+			},
+		},
+	}
+
+	// Chrome/Edge CSV with 1 duplicate + 1 new item
+	chromeCSV := "name,url,username,password,note\nGit Hosting,https://git.example.nz,dev@example.nz,OldPassword!1234,\nMail,https://mail.example.nz,dev@example.nz,NewPass!5678,Work mail\n"
+	prev, err := parseTrayVaultImport([]byte(chromeCSV), "", existing)
+	if err != nil {
+		t.Fatalf("parseTrayVaultImport chrome CSV: %v", err)
+	}
+	if prev.DuplicateCount != 1 || prev.NewCount != 1 {
+		t.Fatalf("chrome CSV counts = (new=%d dup=%d), want (1, 1)", prev.NewCount, prev.DuplicateCount)
+	}
+
+	// Firefox CSV
+	ffCSV := "url,username,password,httpRealm,formActionOrigin,guid,timeCreated,timeLastUsed,timePasswordChanged\nhttps://bank.example.nz,user1,Pass!9999,,https://bank.example.nz,{guid},1,2,3\n"
+	ffPrev, err := parseTrayVaultImport([]byte(ffCSV), "", existing)
+	if err != nil || ffPrev.Format != "firefox-csv" || ffPrev.NewCount != 1 {
+		t.Fatalf("firefox CSV = (%+v, %v)", ffPrev, err)
+	}
+
+	// Encrypted Ruru JSON export + round-trip import
+	encBytes, err := exportTrayEncryptedJSON(existing, "ExportStrongPass!2026", now)
+	if err != nil {
+		t.Fatalf("exportTrayEncryptedJSON: %v", err)
+	}
+	if strings.Contains(string(encBytes), "OldPassword!1234") {
+		t.Fatal("encrypted Ruru export must never contain plaintext passwords")
+	}
+	if _, err := parseTrayVaultImport(encBytes, "WrongExportPass!2026", nil); err == nil {
+		t.Fatal("expected wrong export password to fail decryption")
+	}
+	encPrev, err := parseTrayVaultImport(encBytes, "ExportStrongPass!2026", nil)
+	if err != nil || encPrev.Format != "ruru-encrypted-json" || encPrev.NewCount != 1 {
+		t.Fatalf("encrypted Ruru JSON round-trip = (%+v, %v)", encPrev, err)
+	}
+}

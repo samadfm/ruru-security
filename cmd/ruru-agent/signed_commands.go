@@ -78,25 +78,62 @@ func processSignedCommands(
 	}
 
 	snap := store.Snapshot()
-	if pol.CRLVersion > snap.CRLVersion && client != nil && len(trust.Roots) > 0 {
-		if crl, cerr := client.FetchCRL(ctx); cerr == nil && crl.CRLVersion > snap.CRLVersion {
-			prevRootSC := uint32(0)
-			if crl.RootSignature != nil {
-				prevRootSC = snap.SignCounts[crl.RootSignature.KeyID]
-			}
-			if newSC, verr := signedcmd.VerifyRevocationList(crl, trust, snap.CRLVersion, prevRootSC); verr == nil {
-				if crl.RootSignature != nil {
-					_ = store.UpdateSignCount(crl.RootSignature.KeyID, newSC)
-				}
-				_ = store.UpdateCRL(crl.CRLVersion, crl.RevokedKeyIDs, crl.RevokedDelegationIDs, now)
-			}
+	// crlBlock, when set, makes this check in refuse every pending command
+	// (fail closed): the server announced a revocation list that the agent could
+	// not fetch or verify, or it reported a list older than the one already held.
+	crlBlock := ""
+	serverTimeOK := false
+	if pol.ServerUTC != "" {
+		if st, perr := time.Parse(time.RFC3339, pol.ServerUTC); perr == nil &&
+			!st.Before(snap.LastTrustedUTC.Add(-signedcmd.MaxClockSkew)) {
+			serverTimeOK = true
 		}
-	} else if pol.CRLVersion == 0 && snap.CRLFetchedAt.IsZero() && pol.ServerUTC != "" {
-		// Fresh installation with no published CRL yet: mark check-in timestamp
-		// so R2.9 freshness window tracks verified mTLS connectivity.
-		_ = store.UpdateCRL(0, nil, nil, now)
 	}
-
+	switch {
+	case pol.CRLVersion > snap.CRLVersion:
+		if client == nil || len(trust.Roots) == 0 {
+			crlBlock = "crl: server announced a newer revocation list and this agent cannot fetch it"
+			break
+		}
+		crl, cerr := client.FetchCRL(ctx)
+		if cerr != nil {
+			crlBlock = "crl: could not fetch the revocation list announced by the server"
+			break
+		}
+		if crl.CRLVersion < pol.CRLVersion {
+			crlBlock = "crl: fetched revocation list is older than the version the server announced"
+			break
+		}
+		prevRootSC := uint32(0)
+		if crl.RootSignature != nil {
+			prevRootSC = snap.SignCounts[crl.RootSignature.KeyID]
+		}
+		newSC, verr := signedcmd.VerifyRevocationList(crl, trust, snap.CRLVersion, prevRootSC)
+		if verr != nil {
+			crlBlock = "crl: revocation list failed verification: " + verr.Error()
+			break
+		}
+		if crl.RootSignature != nil {
+			_ = store.UpdateSignCount(crl.RootSignature.KeyID, newSC)
+		}
+		if uerr := store.UpdateCRL(crl.CRLVersion, crl.RevokedKeyIDs, crl.RevokedDelegationIDs, now); uerr != nil {
+			crlBlock = "crl: could not store the revocation list"
+		}
+	case pol.CRLVersion < snap.CRLVersion:
+		if pol.ServerUTC != "" {
+			crlBlock = "crl: server reported an older revocation list than the one this agent holds"
+		}
+	default:
+		// Same version. The server confirmed over mTLS that the cached list is
+		// still the latest (this also covers a fresh installation with no list
+		// published yet). Renew the freshness time only for a sane server clock
+		// reading. This keeps the R2.9 window as a liveness check of the verified
+		// server connection; it does not stop a compromised server from hiding a
+		// newer list (see docs/design/B-017-signed-commands.md, residual risk).
+		if serverTimeOK {
+			_ = store.UpdateCRL(snap.CRLVersion, snap.RevokedKeyIDs, snap.RevokedDelegationIDs, now)
+		}
+	}
 	if len(pol.PendingCommands) == 0 {
 		return false, nil
 	}
@@ -120,6 +157,16 @@ func processSignedCommands(
 			if now.UTC().Before(hold) {
 				continue
 			}
+		}
+		if crlBlock != "" {
+			if client != nil {
+				_ = client.ReportCommandResult(ctx, env.CommandID, report.CommandResultReport{
+					Status:      "refused",
+					Detail:      crlBlock,
+					TamperStage: "crl",
+				})
+			}
+			continue
 		}
 		vc, alert, verr := signedcmd.Verify(env, devCtx, trust, store, now)
 		if verr != nil {
@@ -1301,6 +1348,12 @@ func executeIdentitySoftwareUninstall(
 		}
 		output, err = deps.runCommand(ctx, wingetExe, "uninstall", "--id", pkgID, "--exact", "--silent", "--disable-interactivity")
 		label = pkgID
+	}
+	if err != nil && src == softwarepolicy.SourceMSI && strings.Contains(err.Error(), "exit status 1605") {
+		// msiexec 1605: the product is not installed any more. The goal of the
+		// command is met, so report success and let the next inventory scan
+		// drop the stale entry.
+		return fmt.Sprintf("%s was already uninstalled (%s)", displayName, label), nil
 	}
 	if err != nil {
 		outputStr := strings.TrimSpace(string(output))

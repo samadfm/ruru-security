@@ -69,3 +69,11 @@ assert.ok(dialog.includes('StatusPill'));
 assert.match(api, /status\?: 'executed' \| 'refused' \| 'failed'/);
 
 console.log('test-uninstall-ui: PASS');
+
+// 8. A refused, failed, cancelled or expired command is shown with its reason,
+// not left as Queued. The dialog reads the signed command record for that.
+assert.ok(softwareLib.includes('export function commandOutcomeProgress'));
+assert.ok(softwareLib.includes('The device refused this command'));
+assert.ok(softwareLib.includes('The command expired before the device collected it'));
+assert.ok(dialog.includes('commandOutcomeProgress'));
+assert.ok(dialog.includes('listSignedCommands'));

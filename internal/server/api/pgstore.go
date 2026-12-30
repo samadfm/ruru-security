@@ -5604,6 +5604,10 @@ func (s *PgStore) GetVaultHeaderByID(ctx context.Context, userID, vaultHeaderID 
 }
 
 func (s *PgStore) ListVaultItems(ctx context.Context, tenantID, vaultHeaderID, userID string) ([]VaultItem, error) {
+	return s.ListVaultItemsAll(ctx, tenantID, vaultHeaderID, userID, false)
+}
+
+func (s *PgStore) ListVaultItemsAll(ctx context.Context, tenantID, vaultHeaderID, userID string, includeDeleted bool) ([]VaultItem, error) {
 	var items []VaultItem
 	err := s.DB.InTenants(ctx, []string{tenantID}, false, func(tx pgx.Tx) error {
 		// Determine if this is a client vault by checking if vault_header_id exists in client_vault_headers
@@ -5614,6 +5618,10 @@ func (s *PgStore) ListVaultItems(ctx context.Context, tenantID, vaultHeaderID, u
 		}
 
 		var rows pgx.Rows
+		deletedFilter := "AND deleted_at IS NULL"
+		if includeDeleted {
+			deletedFilter = ""
+		}
 		if isClientVault {
 			// For client vaults, return all items for the vault (all members can see all items)
 			rows, err = tx.Query(ctx, `
@@ -5621,7 +5629,7 @@ func (s *PgStore) ListVaultItems(ctx context.Context, tenantID, vaultHeaderID, u
 				       ciphertext, nonce, wrapped_key, aad_version, sync_version,
 				       deleted_at, created_at, updated_at
 				FROM vault_items
-				WHERE vault_header_id = $1 AND tenant_id = $2 AND deleted_at IS NULL
+				WHERE vault_header_id = $1 AND tenant_id = $2 `+deletedFilter+`
 				ORDER BY updated_at DESC
 			`, vaultHeaderID, tenantID)
 		} else {
@@ -5631,7 +5639,7 @@ func (s *PgStore) ListVaultItems(ctx context.Context, tenantID, vaultHeaderID, u
 				       ciphertext, nonce, wrapped_key, aad_version, sync_version,
 				       deleted_at, created_at, updated_at
 				FROM vault_items
-				WHERE vault_header_id = $1 AND user_id = $2 AND tenant_id = $3 AND deleted_at IS NULL
+				WHERE vault_header_id = $1 AND user_id = $2 AND tenant_id = $3 `+deletedFilter+`
 				ORDER BY updated_at DESC
 			`, vaultHeaderID, userID, tenantID)
 		}
@@ -5742,6 +5750,36 @@ func (s *PgStore) DeleteVaultItem(ctx context.Context, tenantID, vaultHeaderID, 
 		return nil
 	})
 	return item, err
+}
+
+func (s *PgStore) PurgeVaultItem(ctx context.Context, tenantID, vaultHeaderID, itemID, userID, vaultType string) error {
+	return s.DB.InTenants(ctx, []string{tenantID}, false, func(tx pgx.Tx) error {
+		var (
+			query string
+			args  []any
+		)
+		if vaultType == "client" {
+			query = `
+				DELETE FROM vault_items
+				WHERE id = $1 AND vault_header_id = $2 AND tenant_id = $3 AND deleted_at IS NOT NULL
+			`
+			args = []any{itemID, vaultHeaderID, tenantID}
+		} else {
+			query = `
+				DELETE FROM vault_items
+				WHERE id = $1 AND vault_header_id = $2 AND user_id = $3 AND tenant_id = $4 AND deleted_at IS NOT NULL
+			`
+			args = []any{itemID, vaultHeaderID, userID, tenantID}
+		}
+		tag, err := tx.Exec(ctx, query, args...)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return nil
+	})
 }
 
 // B-060 Password Vault - Personal Vaults (PgStore)

@@ -12,7 +12,7 @@ Target pace: 1 owner part time with 2 AI developers. Dates are goals, not promis
 | 5 | 0.5 | Nov 2027 | Linux agent | eBPF telemetry, ClamAV and YARA X scanning, patching |
 | 6 | 0.6 | Jan 2028 | XDR and AI | Cross device and email correlation, AI assistant, data security |
 | 7 | 0.7 | Mar 2028 | macOS agent | Signed and notarised agent, Endpoint Security entitlement |
-| 8 | 1.0 | 2028 | Scale | Multi tenant mode for IT providers, high availability option, external security audit |
+| 8 | 1.0 | 2028 | Scale | High availability option, external security audit |
 
 ## Release rule
 

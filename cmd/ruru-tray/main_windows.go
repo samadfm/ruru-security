@@ -5,6 +5,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -83,44 +84,93 @@ const (
 	copyDataFullScanID  = 0x52555257
 
 	// Menu and button command IDs.
-	cmdIDOpenWindow        = 1000
-	cmdIDAbout             = 1002
-	cmdIDTabStatus         = 1010
-	cmdIDTabScan           = 1011
-	cmdIDTabThreats        = 1012
-	cmdIDTabHistory        = 1013
-	cmdIDTabTools          = 1014
-	cmdIDTabSetup          = 1015
-	cmdIDTabVault          = 1016
-	cmdIDTabRemote         = 1017
-	cmdIDQuickScan         = 1020
-	cmdIDFullScan          = 1021
-	cmdIDUpdateSigs        = 1022
-	cmdIDCancelScan        = 1023
-	cmdIDThreatDetail      = 1030
-	cmdIDThreatRemove      = 1031
-	cmdIDQuarantine        = 1040
-	cmdIDRestore           = 1041
-	cmdIDDelete            = 1042
-	cmdIDProcessDetail     = 1043
-	cmdIDNetworkDetail     = 1044
-	cmdIDScheduler         = 1045
-	cmdIDSubmitSample      = 1046
-	cmdIDDiskCleanup       = 1047
-	cmdIDSetupDetail       = 1050
-	cmdIDSetupToggle       = 1051
-	cmdIDOwnerKeyApprove   = 1060
-	cmdIDOwnerKeyNotNow    = 1061
-	cmdIDVaultOpenCreate   = 1070
-	cmdIDVaultTypePersonal = 1071
-	cmdIDVaultTypeShared   = 1072
-	cmdIDVaultSubmitCreate = 1073
-	cmdIDVaultCancelCreate = 1074
-	cmdIDVaultCopyRecovery = 1075
-	cmdIDVaultRecoveryDone = 1076
-	cmdIDRemoteAccept      = 1080
-	cmdIDRemoteDeny        = 1081
-	cmdIDRemoteDisconnect  = 1082
+	cmdIDOpenWindow           = 1000
+	cmdIDAbout                = 1002
+	cmdIDTabStatus            = 1010
+	cmdIDTabScan              = 1011
+	cmdIDTabThreats           = 1012
+	cmdIDTabHistory           = 1013
+	cmdIDTabTools             = 1014
+	cmdIDTabSetup             = 1015
+	cmdIDTabVault             = 1016
+	cmdIDTabRemote            = 1017
+	cmdIDQuickScan            = 1020
+	cmdIDFullScan             = 1021
+	cmdIDUpdateSigs           = 1022
+	cmdIDCancelScan           = 1023
+	cmdIDThreatDetail         = 1030
+	cmdIDThreatRemove         = 1031
+	cmdIDQuarantine           = 1040
+	cmdIDRestore              = 1041
+	cmdIDDelete               = 1042
+	cmdIDProcessDetail        = 1043
+	cmdIDNetworkDetail        = 1044
+	cmdIDScheduler            = 1045
+	cmdIDSubmitSample         = 1046
+	cmdIDDiskCleanup          = 1047
+	cmdIDSetupDetail          = 1050
+	cmdIDSetupToggle          = 1051
+	cmdIDOwnerKeyApprove      = 1060
+	cmdIDOwnerKeyNotNow       = 1061
+	cmdIDVaultOpenCreate      = 1070
+	cmdIDVaultTypePersonal    = 1071
+	cmdIDVaultTypeShared      = 1072
+	cmdIDVaultSubmitCreate    = 1073
+	cmdIDVaultCancelCreate    = 1074
+	cmdIDVaultCopyRecovery    = 1075
+	cmdIDVaultRecoveryDone    = 1076
+	cmdIDVaultOpenUnlock      = 1090
+	cmdIDVaultSubmitUnlock    = 1091
+	cmdIDVaultCancelUnlock    = 1092
+	cmdIDVaultLockNow         = 1093
+	cmdIDVaultCycleAutoLock   = 1094
+	cmdIDVaultFilterAll       = 1095
+	cmdIDVaultFilterFav       = 1096
+	cmdIDVaultFilterFolder    = 1097
+	cmdIDVaultFilterTrash     = 1098
+	cmdIDVaultApplySearch     = 1099
+	cmdIDVaultPrevItem        = 1100
+	cmdIDVaultNextItem        = 1101
+	cmdIDVaultAddItem         = 1102
+	cmdIDVaultEditItem        = 1103
+	cmdIDVaultToggleReveal    = 1104
+	cmdIDVaultCopyUser        = 1105
+	cmdIDVaultCopySecret      = 1106
+	cmdIDVaultCopyTOTP        = 1107
+	cmdIDVaultToggleFav       = 1108
+	cmdIDVaultMoveTrash       = 1109
+	cmdIDVaultRestoreItem     = 1110
+	cmdIDVaultAskPurge        = 1111
+	cmdIDVaultConfirmPurge    = 1112
+	cmdIDVaultCancelPurge     = 1113
+	cmdIDVaultFormTypeLogin   = 1114
+	cmdIDVaultFormTypeNote    = 1115
+	cmdIDVaultFormTypeCard    = 1116
+	cmdIDVaultFormTypeId      = 1117
+	cmdIDVaultFormSave        = 1118
+	cmdIDVaultFormCancel      = 1119
+	cmdIDVaultFormGenPw       = 1120
+	cmdIDVaultOpenGen         = 1121
+	cmdIDVaultGenRegen        = 1122
+	cmdIDVaultGenToggleUpper  = 1123
+	cmdIDVaultGenToggleLower  = 1124
+	cmdIDVaultGenToggleDigits = 1125
+	cmdIDVaultGenToggleSym    = 1126
+	cmdIDVaultGenTogglePhrase = 1127
+	cmdIDVaultGenCycleLen     = 1128
+	cmdIDVaultGenCopy         = 1129
+	cmdIDVaultGenUse          = 1130
+	cmdIDVaultGenBack         = 1131
+	cmdIDVaultOpenIE          = 1132
+	cmdIDVaultIEPreview       = 1133
+	cmdIDVaultIEImport        = 1134
+	cmdIDVaultIEExportEnc     = 1135
+	cmdIDVaultIEExportPlain   = 1136
+	cmdIDVaultIEBack          = 1137
+	cmdIDVaultMax             = 1137
+	cmdIDRemoteAccept         = 1080
+	cmdIDRemoteDeny           = 1081
+	cmdIDRemoteDisconnect     = 1082
 
 	tabStatus       = 0
 	tabScan         = 1
@@ -508,6 +558,7 @@ type trayApp struct {
 	editVaultClient      windows.Handle
 	editVaultMasterPw    windows.Handle
 	editVaultConfirmPw   windows.Handle
+	vaultUI              trayVaultControls
 
 	fontUI    windows.Handle
 	fontTitle windows.Handle
@@ -544,6 +595,9 @@ type trayApp struct {
 	// Remote desktop tab state.
 	remoteFeedback        string
 	lastNotifRemoteSessID string
+	remoteWake            chan struct{}
+	remotePipeMu          sync.Mutex
+	activeRemotePipe      io.ReadWriteCloser
 
 	// Scroll state for content area.
 	// These fields are accessed only on the UI thread (the thread running the message loop).
@@ -625,6 +679,9 @@ func main() {
 	stopPoll := make(chan struct{})
 	safeGo("pollLoop", func() {
 		app.pollLoop(stopPoll)
+	})
+	safeGo("remoteDesktopWorker", func() {
+		app.runRemoteDesktopWorker(stopPoll)
 	})
 	defer close(stopPoll)
 
@@ -779,6 +836,7 @@ func newTrayApp() (*trayApp, error) {
 		icons:            icons,
 		headerIcon:       headerIcon,
 		pollWake:         make(chan struct{}, 1),
+		remoteWake:       make(chan struct{}, 1),
 		status: ipc.SystemStatus{
 			Version:       Version,
 			State:         ipc.StateUnreachable,
@@ -1550,7 +1608,7 @@ func (cl contentLayout) buttonScreenRect(btnContentX, btnContentY, btnW, btnH in
 // The list exists once so hide-all and per-tab show logic can never drift out
 // of sync. It must stay in sync with the buttons created in createWindow.
 func allTabButtons(a *trayApp) []windows.Handle {
-	return []windows.Handle{
+	base := []windows.Handle{
 		a.btnQuickScan, a.btnFullScan, a.btnUpdateSigs, a.btnCancelScan,
 		a.btnQuarantine, a.btnRestore, a.btnDelete, a.btnProcessDetail,
 		a.btnNetworkDetail, a.btnScheduler, a.btnSubmitSample, a.btnDiskCleanup,
@@ -1561,6 +1619,7 @@ func allTabButtons(a *trayApp) []windows.Handle {
 		a.btnVaultSubmitCreate, a.btnVaultCancelCreate, a.btnVaultCopyRecovery,
 		a.btnVaultRecoveryDone, a.editVaultClient, a.editVaultMasterPw, a.editVaultConfirmPw,
 	}
+	return append(base, a.vaultControlHandles()...)
 }
 
 // cancelShouldShow reports whether the Cancel scan button should be visible.
@@ -2666,6 +2725,9 @@ func (a *trayApp) refreshStatus() {
 				toastAct = "remote"
 			}
 		}
+		if st.RemoteDesktop != nil && (st.RemoteDesktop.PendingConsent != nil || st.RemoteDesktop.ActiveSession != nil) {
+			a.wakeRemoteWorker()
+		}
 		a.status = st
 	}
 	a.mu.Unlock()
@@ -2869,6 +2931,10 @@ func (a *trayApp) dispatchCommand(cmd uintptr) {
 		uintptr(cmdIDVaultSubmitCreate), uintptr(cmdIDVaultCancelCreate),
 		uintptr(cmdIDVaultCopyRecovery), uintptr(cmdIDVaultRecoveryDone):
 		a.handleVaultCommand(cmd)
+	default:
+		if cmd >= uintptr(cmdIDVaultOpenUnlock) && cmd <= uintptr(cmdIDVaultMax) {
+			a.handleVaultCommand(cmd)
+		}
 	case uintptr(cmdIDAbout):
 		a.showAboutDialog()
 	}

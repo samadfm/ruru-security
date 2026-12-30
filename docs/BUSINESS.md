@@ -4,7 +4,7 @@ Owner: Claude, for Sam. Version 0.1, 2026-12-01. This is a plan, not legal or ta
 
 ## 1. Model: open core
 
-The core platform is free and open source under AGPL v3 (ADR-005). Businesses can self host it at no cost forever. Revenue comes from features and services that larger customers and IT providers value. This is the same model used by GitLab, Grafana, Mattermost and a password manager.
+The core platform is free and open source under AGPL v3 (ADR-005). Businesses can self host it at no cost forever. Revenue comes from features and services that larger customers value. This is the same model used by GitLab, Grafana, Mattermost and a password manager.
 
 ## 2. Editions
 
@@ -12,13 +12,11 @@ The core platform is free and open source under AGPL v3 (ADR-005). Businesses ca
 |---|---|---|---|
 | Community | Free, AGPL v3 | Any business, self hosted | Server, agents, antivirus management, EDR, USB, web filtering, firewall, patching, email security, security score, audit, MFA |
 | Business | Per device per month (price to be set from market research) | Companies that want more | Everything in Community, plus the paid features below and email support |
-| Provider | Per device per month, volume tiers | IT providers and MSPs | Multi tenant console for many client companies, white label reports, client billing exports |
 | Ruru Cloud (later) | Per device per month | Businesses that do not want to run a server | We host the Server for them in New Zealand or Australia |
 
 Candidate paid features (decided later with real customer feedback, never security basics):
 
 * Single sign on with SAML and SCIM user sync (basic OIDC SSO stays free)
-* Multi tenant Provider console and white label branding
 * High availability Server and longer data retention
 * Advanced reports and compliance packs (for example NZ Privacy Act, ISO 27001 evidence)
 * Priority support with response time commitments
@@ -28,7 +26,7 @@ Rule: protection itself is never paywalled. A free user must never be less safe 
 ## 3. How the paid code stays paid in an open source project
 
 1. Community code lives in the main repository under AGPL v3.
-2. Paid features live in a separate folder (`ee/`) under a commercial licence, compiled into the Business and Provider builds only.
+2. Paid features live in a separate folder (`ee/`) under a commercial licence, compiled into the Business build only.
 3. Every outside contributor signs a Contributor Licence Agreement, so the project owner can offer both licences (ADR-022).
 4. The paid features are unlocked by a licence file, not by a phone home check.
 

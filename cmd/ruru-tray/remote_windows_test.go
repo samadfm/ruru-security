@@ -4,9 +4,11 @@
 package main
 
 import (
+	"net"
 	"strings"
 	"testing"
 
+	"github.com/ruru-security/ruru/internal/agent/remotedesktop"
 	"github.com/ruru-security/ruru/internal/ipc"
 )
 
@@ -56,5 +58,32 @@ func TestRemoteTrayConsentPromptAndHonestWording(t *testing.T) {
 	})
 	if !strings.Contains(activeText, "Disconnect now") || !strings.Contains(activeText, "Alex Support") {
 		t.Fatalf("unexpected active session message: %q", activeText)
+	}
+}
+
+func TestCloseActiveRemotePipeSendsStatusEndedAndCloses(t *testing.T) {
+	t.Parallel()
+
+	srvEnd, trayEnd := net.Pipe()
+	defer func() { _ = srvEnd.Close() }()
+
+	app := &trayApp{remoteWake: make(chan struct{}, 1)}
+	app.setActiveRemotePipe(trayEnd)
+
+	readCh := make(chan []byte, 1)
+	go func() {
+		msg, err := remotedesktop.ReadIPCMessage(srvEnd)
+		if err == nil {
+			readCh <- msg
+		}
+		close(readCh)
+	}()
+
+	app.closeActiveRemotePipe()
+
+	msg := <-readCh
+	st, err := remotedesktop.DecodeSessionStatus(msg)
+	if err != nil || st.Status != remotedesktop.StatusEnded {
+		t.Fatalf("expected StatusEnded from closeActiveRemotePipe, got %+v err=%v", st, err)
 	}
 }

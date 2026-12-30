@@ -2,6 +2,7 @@
 import type {
   ApiClientSoftwareCatalogueEntry,
   ApiSoftwareCatalogueEntry,
+  ApiSignedCommand,
   ApiSoftwareCommandResult,
 } from './api';
 
@@ -154,4 +155,38 @@ export function uninstallStatusTone(
   status: UninstallStatus
 ): 'info' | 'warning' | 'protected' | 'danger' {
   return statusTones[status];
+}
+
+// commandOutcomeProgress reads the signed command record itself. The device can
+// refuse a command (for example when its trust data is out of date) before any
+// software result exists, so the software results alone would stay Queued for
+// ever. Returns null while the command is still waiting for the device.
+export function commandOutcomeProgress(
+  command: ApiSignedCommand | undefined,
+  nowMs: number = Date.now()
+): UninstallProgress | null {
+  if (!command) return null;
+  const result = (command.results ?? [])[0];
+  if (result) {
+    const detail = (result.detail ?? '').trim();
+    if (result.status === 'executed') {
+      return { status: 'succeeded', message: detail || 'Completed.' };
+    }
+    const verb =
+      result.status === 'refused'
+        ? 'The device refused this command'
+        : 'The device could not finish this command';
+    return { status: 'failed', message: detail ? `${verb}: ${detail}` : `${verb}.` };
+  }
+  if (command.status === 'cancelled') {
+    return { status: 'failed', message: 'This command was cancelled before the device collected it.' };
+  }
+  if (command.status === 'expired' || Date.parse(command.expires_at) < nowMs) {
+    return {
+      status: 'failed',
+      message:
+        'The command expired before the device collected it. Check that the device is online, then try again.',
+    };
+  }
+  return null;
 }

@@ -743,9 +743,11 @@ type Store interface {
 
 	// B-060 Password Vault - Items (shared)
 	ListVaultItems(ctx context.Context, tenantID, vaultHeaderID, userID string) ([]VaultItem, error)
+	ListVaultItemsAll(ctx context.Context, tenantID, vaultHeaderID, userID string, includeDeleted bool) ([]VaultItem, error)
 	CreateVaultItem(ctx context.Context, tenantID string, item VaultItem) (VaultItem, error)
 	UpdateVaultItem(ctx context.Context, tenantID string, item VaultItem) (VaultItem, error)
 	DeleteVaultItem(ctx context.Context, tenantID, vaultHeaderID, itemID, userID string) (VaultItem, error)
+	PurgeVaultItem(ctx context.Context, tenantID, vaultHeaderID, itemID, userID, vaultType string) error
 	SyncVault(ctx context.Context, tenantID, vaultHeaderID, userID string, vaultType string, sinceVersion int64, items []VaultItem, personalHeader *PersonalVaultHeader, clientHeader *ClientVaultHeader) ([]VaultItem, *PersonalVaultHeader, *ClientVaultHeader, int64, error)
 	AuditRecoveryUse(ctx context.Context, tenantID, vaultHeaderID, userID string) error
 	RotatePersonalVaultKeys(ctx context.Context, tenantID, vaultHeaderID, userID string,
@@ -4164,7 +4166,11 @@ func (m *MemStore) GetClientVaultHeaderByID(_ context.Context, userID, vaultHead
 
 // B-060 Password Vault (MemStore) - Items (shared)
 
-func (m *MemStore) ListVaultItems(_ context.Context, tenantID, vaultHeaderID, userID string) ([]VaultItem, error) {
+func (m *MemStore) ListVaultItems(ctx context.Context, tenantID, vaultHeaderID, userID string) ([]VaultItem, error) {
+	return m.ListVaultItemsAll(ctx, tenantID, vaultHeaderID, userID, false)
+}
+
+func (m *MemStore) ListVaultItemsAll(_ context.Context, tenantID, vaultHeaderID, userID string, includeDeleted bool) ([]VaultItem, error) {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
 	if m.vaultItems == nil || m.vaultItems[vaultHeaderID] == nil {
@@ -4194,14 +4200,17 @@ func (m *MemStore) ListVaultItems(_ context.Context, tenantID, vaultHeaderID, us
 	}
 	var out []VaultItem
 	for _, item := range m.vaultItems[vaultHeaderID] {
+		if !includeDeleted && item.DeletedAt != nil {
+			continue
+		}
 		if isClientVault {
 			// For client vaults, all members can see all items
-			if item.TenantID == tenantID && item.DeletedAt == nil {
+			if item.TenantID == tenantID {
 				out = append(out, item)
 			}
 		} else {
 			// For personal vaults, only the owner's items
-			if item.UserID == userID && item.TenantID == tenantID && item.DeletedAt == nil {
+			if item.UserID == userID && item.TenantID == tenantID {
 				out = append(out, item)
 			}
 		}
@@ -4257,6 +4266,23 @@ func (m *MemStore) DeleteVaultItem(_ context.Context, tenantID, vaultHeaderID, i
 	item.SyncVersion++
 	m.vaultItems[vaultHeaderID][itemID] = item
 	return item, nil
+}
+
+func (m *MemStore) PurgeVaultItem(_ context.Context, tenantID, vaultHeaderID, itemID, userID, vaultType string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.vaultItems == nil || m.vaultItems[vaultHeaderID] == nil {
+		return ErrNotFound
+	}
+	item, exists := m.vaultItems[vaultHeaderID][itemID]
+	if !exists || item.TenantID != tenantID || item.DeletedAt == nil {
+		return ErrNotFound
+	}
+	if vaultType != "client" && item.UserID != userID {
+		return ErrNotFound
+	}
+	delete(m.vaultItems[vaultHeaderID], itemID)
+	return nil
 }
 
 func (m *MemStore) SyncVault(_ context.Context, tenantID, vaultHeaderID, userID string, vaultType string, sinceVersion int64, items []VaultItem, personalHeader *PersonalVaultHeader, clientHeader *ClientVaultHeader) ([]VaultItem, *PersonalVaultHeader, *ClientVaultHeader, int64, error) {
@@ -4358,16 +4384,16 @@ func (m *MemStore) SyncVault(_ context.Context, tenantID, vaultHeaderID, userID 
 		}
 	}
 
-	// Pull items since client's version
+	// Pull items since client's version (including soft-deleted items for trash sync)
 	var pulled []VaultItem
 	if m.vaultItems[vaultHeaderID] != nil {
 		for _, item := range m.vaultItems[vaultHeaderID] {
 			if vaultType == "client" {
-				if item.SyncVersion > sinceVersion && item.TenantID == tenantID && item.DeletedAt == nil {
+				if item.SyncVersion > sinceVersion && item.TenantID == tenantID {
 					pulled = append(pulled, item)
 				}
 			} else {
-				if item.SyncVersion > sinceVersion && item.UserID == userID && item.TenantID == tenantID && item.DeletedAt == nil {
+				if item.SyncVersion > sinceVersion && item.UserID == userID && item.TenantID == tenantID {
 					pulled = append(pulled, item)
 				}
 			}

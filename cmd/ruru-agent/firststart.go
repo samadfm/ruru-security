@@ -362,8 +362,17 @@ func (r *AgentSyncRunner) applyPolicy(ctx context.Context, pol report.Policy) er
 		if r.loop != nil && r.loop.Client != nil {
 			cmdCli = r.loop.Client
 		}
-		if _, err := processSignedCommands(ctx, pol, r.id, r.cfg.DataDir, cmdCli, actions.FirewallExecutor{}, r.cfg.Now(), r.cfg.StatusCache, r.launchRemoteSession); err != nil && r.cfg.OnError != nil {
+		executed, err := processSignedCommands(ctx, pol, r.id, r.cfg.DataDir, cmdCli, actions.FirewallExecutor{}, r.cfg.Now(), r.cfg.StatusCache, r.launchRemoteSession)
+		if err != nil && r.cfg.OnError != nil {
 			r.cfg.OnError(fmt.Errorf("signed commands: %w", err))
+		}
+		if executed {
+			// A command ran (for example a software install or uninstall), so the
+			// cached inventory is out of date. Rescan on the next report cycle so
+			// the console shows the change within a minute instead of hours.
+			r.swMu.Lock()
+			r.lastInvAt = time.Time{}
+			r.swMu.Unlock()
 		}
 	}
 	// Update settings engine with USB exceptions from policy

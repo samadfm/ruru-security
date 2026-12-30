@@ -6,6 +6,7 @@
   import {
     buildUninstallString,
     evaluateUninstallProgress,
+    commandOutcomeProgress,
     uninstallStatusLabel,
     uninstallStatusTone,
     type UninstallProgress,
@@ -74,7 +75,15 @@
     try {
       const response = await ruruApi.listSoftwareCommandResults(clientId, deviceId);
       if (stopped) return;
-      const next = evaluateUninstallProgress(response.results, commandId);
+      let next = evaluateUninstallProgress(response.results, commandId);
+      if (next.status === 'queued') {
+        // No software result yet. The device may have refused the command, or it may have
+        // expired, so read the command record before telling the admin to keep waiting.
+        const list = await ruruApi.listSignedCommands(clientId);
+        const outcome = commandOutcomeProgress(list.commands.find((c) => c.command_id === commandId));
+        if (outcome) next = outcome;
+      }
+      if (stopped) return;
       progress = next;
       if (next.status === 'succeeded' || next.status === 'failed') {
         stopPolling();

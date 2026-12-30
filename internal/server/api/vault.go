@@ -371,7 +371,20 @@ func (s *Server) createVaultHeader(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.VaultType == "personal" {
-		if len(adm.TenantIDs) == 0 {
+		tenantID := ""
+		if len(adm.TenantIDs) > 0 {
+			tenantID = adm.TenantIDs[0]
+		} else if adm.Role == auth.RoleOwner || adm.Role == auth.RoleMSPAdmin {
+			tenants, err := s.deps.Store.ListClients(ctx)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "database error")
+				return
+			}
+			if len(tenants) > 0 {
+				tenantID = tenants[0].ID
+			}
+		}
+		if tenantID == "" {
 			writeError(w, http.StatusForbidden, "no tenant access for personal vault")
 			return
 		}
@@ -412,7 +425,6 @@ func (s *Server) createVaultHeader(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		tenantID := adm.TenantIDs[0]
 		if !s.clientFeatureEnabled(ctx, tenantID, "vault") {
 			writeError(w, http.StatusNotFound, "not found")
 			return
@@ -941,6 +953,8 @@ func (s *Server) listVaultItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	includeDeleted := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("include_deleted")), "true")
+
 	var items []VaultItem
 	if vaultType == "personal" {
 		h, err := s.getPersonalVaultHeaderIfEnabled(ctx, userID, vaultHeaderIDStr)
@@ -952,7 +966,7 @@ func (s *Server) listVaultItems(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
-		items, err = s.deps.Store.ListVaultItems(ctx, h.TenantID, vaultHeaderIDStr, userID)
+		items, err = s.deps.Store.ListVaultItemsAll(ctx, h.TenantID, vaultHeaderIDStr, userID, includeDeleted)
 		if err != nil {
 			if errors.Is(err, ErrNotFound) {
 				writeError(w, http.StatusForbidden, "access denied")
@@ -971,7 +985,7 @@ func (s *Server) listVaultItems(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
-		items, err = s.deps.Store.ListVaultItems(ctx, h.TenantID, vaultHeaderIDStr, userID)
+		items, err = s.deps.Store.ListVaultItemsAll(ctx, h.TenantID, vaultHeaderIDStr, userID, includeDeleted)
 		if err != nil {
 			if errors.Is(err, ErrNotFound) {
 				writeError(w, http.StatusForbidden, "access denied")
@@ -1100,7 +1114,180 @@ func (s *Server) updateVaultItem(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) deleteVaultItem(w http.ResponseWriter, r *http.Request) {
-	writeError(w, http.StatusNotImplemented, "use vault sync for deletes")
+	ctx := r.Context()
+	_, adm, ok := auth.PrincipalFromContext(ctx)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	userID := adm.ID
+
+	itemID := strings.TrimSpace(r.PathValue("id"))
+	if _, err := uuid.Parse(itemID); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid item ID")
+		return
+	}
+
+	vaultHeaderID := strings.TrimSpace(r.URL.Query().Get("vault_header_id"))
+	if _, err := uuid.Parse(vaultHeaderID); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid vault_header_id")
+		return
+	}
+	vaultType := strings.TrimSpace(r.URL.Query().Get("vault_type"))
+	if vaultType != "personal" && vaultType != "client" {
+		writeError(w, http.StatusBadRequest, "vault_type must be 'personal' or 'client'")
+		return
+	}
+	permanent := strings.EqualFold(strings.TrimSpace(r.URL.Query().Get("permanent")), "true")
+
+	var tenantID string
+	if vaultType == "personal" {
+		h, err := s.getPersonalVaultHeaderIfEnabled(ctx, userID, vaultHeaderID)
+		if err != nil {
+			if errors.Is(err, ErrNotFound) {
+				writeError(w, http.StatusNotFound, "vault header not found")
+			} else {
+				writeError(w, http.StatusInternalServerError, "database error")
+			}
+			return
+		}
+		tenantID = h.TenantID
+	} else {
+		h, err := s.checkClientVaultAccess(ctx, adm, vaultHeaderID, userID)
+		if err != nil {
+			if errors.Is(err, ErrNotFound) {
+				writeError(w, http.StatusNotFound, "vault header not found")
+			} else {
+				writeError(w, http.StatusInternalServerError, "database error")
+			}
+			return
+		}
+		tenantID = h.TenantID
+	}
+
+	if permanent {
+		if err := s.deps.Store.PurgeVaultItem(ctx, tenantID, vaultHeaderID, itemID, userID, vaultType); err != nil {
+			if errors.Is(err, ErrNotFound) {
+				writeError(w, http.StatusNotFound, "trashed item not found")
+				return
+			}
+			writeError(w, http.StatusInternalServerError, "database error")
+			return
+		}
+		if err := s.deps.Store.AppendAudit(ctx, AuditEntry{
+			ClientID: tenantID,
+			Actor:    userID,
+			Action:   "vault.item.purge",
+			Target:   itemID,
+			Details:  map[string]string{"vault_header_id": vaultHeaderID, "vault_type": vaultType},
+			At:       time.Now().UTC(),
+		}); err != nil {
+			writeError(w, http.StatusInternalServerError, "audit error")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"deleted": true, "permanent": true, "id": itemID})
+		return
+	}
+
+	deleted, err := s.deps.Store.DeleteVaultItem(ctx, tenantID, vaultHeaderID, itemID, userID)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			writeError(w, http.StatusNotFound, "vault item not found")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "database error")
+		return
+	}
+	if err := s.deps.Store.AppendAudit(ctx, AuditEntry{
+		ClientID: tenantID,
+		Actor:    userID,
+		Action:   "vault.item.delete",
+		Target:   itemID,
+		Details:  map[string]string{"vault_header_id": vaultHeaderID, "vault_type": vaultType},
+		At:       time.Now().UTC(),
+	}); err != nil {
+		writeError(w, http.StatusInternalServerError, "audit error")
+		return
+	}
+	writeJSON(w, http.StatusOK, toApiVaultItem(deleted))
+}
+
+// ApiVaultPlainExportAuthorizeRequest requests passkey step-up authorization for
+// a client-side plaintext vault export. The server never receives plaintext items.
+type ApiVaultPlainExportAuthorizeRequest struct {
+	VaultHeaderID string                  `json:"vault_header_id"`
+	VaultType     string                  `json:"vault_type"` // "personal" or "client"
+	StepUp        *auth.ActionStepUpProof `json:"stepup,omitempty"`
+}
+
+func (s *Server) authorizeVaultPlainExport(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	_, adm, ok := auth.PrincipalFromContext(ctx)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "authentication required")
+		return
+	}
+	userID := adm.ID
+
+	var req ApiVaultPlainExportAuthorizeRequest
+	if err := decodeJSONStrict(r, &req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid JSON")
+		return
+	}
+	if _, err := uuid.Parse(req.VaultHeaderID); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid vault_header_id")
+		return
+	}
+	if req.VaultType != "personal" && req.VaultType != "client" {
+		writeError(w, http.StatusBadRequest, "vault_type must be 'personal' or 'client'")
+		return
+	}
+
+	var tenantID string
+	if req.VaultType == "personal" {
+		h, err := s.getPersonalVaultHeaderIfEnabled(ctx, userID, req.VaultHeaderID)
+		if err != nil {
+			if errors.Is(err, ErrNotFound) {
+				writeError(w, http.StatusNotFound, "vault header not found")
+			} else {
+				writeError(w, http.StatusInternalServerError, "database error")
+			}
+			return
+		}
+		tenantID = h.TenantID
+	} else {
+		h, err := s.checkClientVaultAccess(ctx, adm, req.VaultHeaderID, userID)
+		if err != nil {
+			if errors.Is(err, ErrNotFound) {
+				writeError(w, http.StatusNotFound, "vault header not found")
+			} else {
+				writeError(w, http.StatusInternalServerError, "database error")
+			}
+			return
+		}
+		tenantID = h.TenantID
+	}
+
+	target := stepUpVaultPlainExportV1{
+		VaultHeaderID: req.VaultHeaderID,
+	}
+	if !s.requireActionStepUp(w, r, StepUpActionVaultPlainExport, target, req.StepUp) {
+		return
+	}
+
+	if err := s.deps.Store.AppendAudit(ctx, AuditEntry{
+		ClientID: tenantID,
+		Actor:    userID,
+		Action:   "vault.plain_export_authorized",
+		Target:   req.VaultHeaderID,
+		Details:  map[string]string{"vault_type": req.VaultType},
+		At:       time.Now().UTC(),
+	}); err != nil {
+		writeError(w, http.StatusInternalServerError, "audit error")
+		return
+	}
+
+	writeJSON(w, http.StatusOK, map[string]any{"authorized": true})
 }
 
 func (s *Server) syncVault(w http.ResponseWriter, r *http.Request) {

@@ -46,6 +46,7 @@ func TestVaultRoutesCSPHeaders(t *testing.T) {
 		{http.MethodPatch, "/api/v1/vault/items/invalid", `{}`},
 		{http.MethodDelete, "/api/v1/vault/items/invalid", ""},
 		{http.MethodPost, "/api/v1/vault/sync", `{"vault_header_id":"invalid","vault_type":"personal","since_version":0,"items":[]}`},
+		{http.MethodPost, "/api/v1/vault/export/plain-authorize", `{"vault_header_id":"invalid","vault_type":"personal"}`},
 		{http.MethodPost, "/api/v1/vault/recovery/audit", `{"vault_header_id":"invalid","vault_type":"personal"}`},
 		{http.MethodPost, "/api/v1/vault/rotate", `{"vault_header_id":"invalid","vault_type":"personal","new_master_key_salt":"` + randomBase64(32) + `","new_recovery_salt":"` + randomBase64(32) + `","new_vek_nonce":"` + randomBase64(24) + `","new_wrapped_vek":"` + randomBase64(48) + `","new_x25519_pubkey":"` + randomBase64(32) + `","reencrypted_items":[]}`},
 		{http.MethodPost, "/api/v1/vault/client/cvk-rotate", `{"client_vault_id":"invalid","new_cvk_nonce":"` + randomBase64(24) + `","new_wrapped_cvk":"` + randomBase64(48) + `","new_wrapped_cvks":"{}","reencrypted_items":[]}`},

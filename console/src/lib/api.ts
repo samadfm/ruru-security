@@ -3379,6 +3379,7 @@ export const ruruApi = {
     device_key_id: string;
     argon2_params: Record<string, unknown>;
     master_key_salt: string;
+    recovery_salt: string;
     vek_nonce: string;
     wrapped_vek: string;
     recovery_wrapped_vek?: string;
@@ -3386,19 +3387,69 @@ export const ruruApi = {
     apiPost<ApiVaultHeader>('/api/v1/vault/headers', payload),
   getVaultHeader: (id: string) =>
     apiGet<ApiVaultHeader>(`/api/v1/vault/headers/${encodeURIComponent(id)}`),
-  listVaultItems: (vaultHeaderId: string) =>
-    apiGet<{ items: ApiVaultItem[] }>(`/api/v1/vault/items?vault_header_id=${encodeURIComponent(vaultHeaderId)}`),
-  createVaultItem: (item: Omit<ApiVaultItem, 'id' | 'tenant_id' | 'created_at' | 'updated_at' | 'deleted_at'>) =>
+  listVaultItems: (
+    vaultHeaderId: string,
+    vaultType: 'personal' | 'client' = 'personal',
+    includeDeleted = false,
+  ) => {
+    const params = new URLSearchParams({
+      vault_header_id: vaultHeaderId,
+      vault_type: vaultType,
+    });
+    if (includeDeleted) params.set('include_deleted', 'true');
+    return apiGet<{ items: ApiVaultItem[] }>(`/api/v1/vault/items?${params.toString()}`);
+  },
+  createVaultItem: (item: Omit<ApiVaultItem, 'tenant_id' | 'user_id' | 'created_at' | 'updated_at' | 'deleted_at'>) =>
     apiPost<ApiVaultItem>('/api/v1/vault/items', item),
+  deleteVaultItem: (
+    itemId: string,
+    vaultHeaderId: string,
+    vaultType: 'personal' | 'client',
+    permanent = false,
+  ) => {
+    const params = new URLSearchParams({
+      vault_header_id: vaultHeaderId,
+      vault_type: vaultType,
+    });
+    if (permanent) params.set('permanent', 'true');
+    return requestJSON<{ deleted?: boolean; permanent?: boolean; id: string }>(
+      'DELETE',
+      `/api/v1/vault/items/${encodeURIComponent(itemId)}?${params.toString()}`,
+      {},
+    );
+  },
   syncVault: (payload: {
     vault_header_id: string;
+    vault_type: 'personal' | 'client';
     since_version: number;
-    items?: Omit<ApiVaultItem, 'id' | 'tenant_id' | 'created_at' | 'updated_at' | 'deleted_at'>[];
-    header?: Partial<ApiVaultHeader>;
+    items?: ApiVaultItemSyncEntry[];
+    personal_header?: Partial<ApiVaultHeader>;
+    client_header?: Partial<ApiVaultHeader>;
   }) =>
-    apiPost<{ items: ApiVaultItem[]; header?: ApiVaultHeader; server_version: number }>('/api/v1/vault/sync', payload),
-  auditRecoveryUse: (vaultHeaderId: string) =>
-    apiPost<{ ok: boolean }>('/api/v1/vault/recovery/audit', { vault_header_id: vaultHeaderId }),
+    apiPost<{
+      items: ApiVaultItem[];
+      personal_header?: ApiVaultHeader;
+      client_header?: ApiVaultHeader;
+      server_version: number;
+    }>('/api/v1/vault/sync', payload),
+  authorizeVaultPlainExport: async (
+    vaultHeaderId: string,
+    vaultType: 'personal' | 'client',
+  ) => {
+    const stepup = await performPasskeyStepUp('vault.plain_export', {
+      vault_header_id: vaultHeaderId,
+    });
+    return apiPost<{ authorized: boolean }>('/api/v1/vault/export/plain-authorize', {
+      vault_header_id: vaultHeaderId,
+      vault_type: vaultType,
+      stepup,
+    });
+  },
+  auditRecoveryUse: (vaultHeaderId: string, vaultType: 'personal' | 'client' = 'personal') =>
+    apiPost<{ ok: boolean }>('/api/v1/vault/recovery/audit', {
+      vault_header_id: vaultHeaderId,
+      vault_type: vaultType,
+    }),
   listClientVaultMembers: (clientVaultId: string) =>
     apiGet<ApiListClientVaultMembersResponse>(`/api/v1/vault/client/${encodeURIComponent(clientVaultId)}/members`),
   removeClientVaultMember: async (clientVaultId: string, userId: string, stepup: ApiStepUpProof) => {
@@ -4199,10 +4250,11 @@ export interface ApiVaultHeader {
   device_key_id: string;
   argon2_params: Record<string, unknown>;
   master_key_salt: string;
+  recovery_salt?: string;
   vek_nonce: string;
   wrapped_vek: string;
   recovery_wrapped_vek?: string;
-  wrapped_cvks: Record<string, string>;
+  wrapped_cvks?: Record<string, string>;
   sync_version: number;
   item_count: number;
   created_at: string;
@@ -4212,13 +4264,30 @@ export interface ApiVaultHeader {
 export interface ApiVaultItem {
   id: string;
   tenant_id: string;
+  client_id?: string;
   vault_header_id: string;
   user_id: string;
   type: VaultItemType;
-  title: string;
+  title?: string;
   ciphertext: string;
   nonce: string;
   wrapped_key: string;
+  aad_version: number;
+  sync_version: number;
+  deleted_at?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ApiVaultItemSyncEntry {
+  id: string;
+  client_id: string;
+  vault_header_id: string;
+  type: VaultItemType;
+  ciphertext: string;
+  nonce: string;
+  wrapped_key: string;
+  aad_version: number;
   sync_version: number;
   deleted_at?: string;
   created_at: string;

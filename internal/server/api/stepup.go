@@ -89,6 +89,8 @@ const (
 	// Client vault member add/remove (requires step-up)
 	StepUpActionClientVaultMemberAdd    = "vault.client.member_add"
 	StepUpActionClientVaultMemberRemove = "vault.client.member_remove"
+	// Vault plaintext export authorization (requires step-up)
+	StepUpActionVaultPlainExport = "vault.plain_export"
 	// Pwned password settings (installation level, owner only with step-up)
 	StepUpActionPwnedPasswordSettings = "settings.pwned_passwords" // #nosec G101 - action name constant, not a credential
 	// Policy assignment and override (B-055, T-126)
@@ -140,6 +142,10 @@ type stepUpDeviceRemoteSessionV1 struct {
 type stepUpSiteDeleteV1 struct {
 	ClientID string `json:"client_id"`
 	SiteID   string `json:"site_id"`
+}
+
+type stepUpVaultPlainExportV1 struct {
+	VaultHeaderID string `json:"vault_header_id"`
 }
 
 // stepUpRootRegisterV1 binds the passkey approval to the exact key being pinned as a root.
@@ -1376,6 +1382,16 @@ func buildServerStepUpTarget(actionType string, rawPayload json.RawMessage) (any
 			return nil, auth.ErrStepUpMismatch
 		}
 		return stepUpSiteDeleteV1{ClientID: cid, SiteID: sid}, nil
+	case StepUpActionVaultPlainExport:
+		var p stepUpVaultPlainExportV1
+		if err := decodeStrictRaw(rawPayload, &p); err != nil {
+			return nil, auth.ErrStepUpMismatch
+		}
+		vid := strings.TrimSpace(p.VaultHeaderID)
+		if vid == "" || !isUUIDLiteral(vid) {
+			return nil, auth.ErrStepUpMismatch
+		}
+		return stepUpVaultPlainExportV1{VaultHeaderID: vid}, nil
 	case StepUpActionEmailConnectorTest:
 		var p stepUpEmailConnectorTestV1
 		if err := decodeStrictRaw(rawPayload, &p); err != nil {
